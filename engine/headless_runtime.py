@@ -15,6 +15,8 @@ import subprocess
 import sys
 from types import SimpleNamespace
 from runtime_profiles import PROFILES, PRIMARY_VERSION, validate_identity
+import bundle_runtime
+from bundle_runtime import skill_scripts_directory
 
 APP = Path('/Applications/VideoFusion-macOS.app')
 DRAFT_ROOT = Path.home() / 'Movies/JianyingPro/User Data/Projects/com.lveditor.draft'
@@ -64,6 +66,12 @@ def doctor():
     library = APP / 'Contents/Frameworks/libvideoeditor.dylib'
     fingerprint = digest(library)
     version = validate_identity(info, fingerprint)
+    if bundle_runtime.has_manifest(PROJECT_ROOT):
+        packaged_codec = bundle_runtime.artifact(
+            PROJECT_ROOT, 'metadata_codec', 'macos', 'arm64',
+            'jy14-headless-macos-' + version, fingerprint)
+        if packaged_codec != (BACKEND / 'jy14_codec_hardened_11_4').resolve(strict=True):
+            raise ValueError('Packaged macOS metadata codec path differs')
     if not all(shutil.which(name) for name in ('ffmpeg', 'ffprobe')):
         raise ValueError('ffmpeg and ffprobe are required')
     return {'status': 'ok', 'app_version': version, 'app_build': version,
@@ -107,7 +115,7 @@ def helper():
 
 def validate_compiled(value):
     # This is the speech-plan validator, not the legacy native runtime wrapper.
-    scripts = PROJECT_ROOT / 'skills/yichen-jianying-edit/scripts'
+    scripts = skill_scripts_directory(PROJECT_ROOT)
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
     from edit_plan import validate_compiled as validate

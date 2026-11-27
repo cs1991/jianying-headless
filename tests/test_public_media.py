@@ -18,6 +18,11 @@ class PublicMedia(unittest.TestCase):
         for relative, (digest, _) in package.PUBLIC_MEDIA.items():
             self.assertEqual(package.verify_public_media(ROOT / relative, relative), digest)
 
+    def test_packaged_sound_is_hash_pinned_and_included_in_source_inventory(self):
+        for relative, (digest, _) in package.PACKAGED_AUDIO.items():
+            self.assertEqual(package.verify_packaged_audio(ROOT / relative, relative), digest)
+            self.assertIn(ROOT / relative, package.source_files())
+
     def test_modified_media_rejected(self):
         folder = Path(tempfile.mkdtemp(dir=WORK))
         relative = next(iter(package.PUBLIC_MEDIA))
@@ -28,9 +33,19 @@ class PublicMedia(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'bytes differ'):
             package.verify_public_media(path, relative)
 
+    def test_modified_packaged_audio_rejected(self):
+        folder = Path(tempfile.mkdtemp(dir=WORK))
+        relative = next(iter(package.PACKAGED_AUDIO))
+        data = bytearray((ROOT / relative).read_bytes())
+        data[-1] ^= 1
+        path = folder / 'changed.wav'
+        path.write_bytes(data)
+        with self.assertRaisesRegex(ValueError, 'bytes differ'):
+            package.verify_packaged_audio(path, relative)
+
     def test_unlisted_media_rejected(self):
         folder = Path(tempfile.mkdtemp(dir=WORK))
-        (folder / 'private.mp4').write_bytes(b'not allowed')
+        (folder / 'private.wav').write_bytes(b'not allowed')
         with patch.object(package, 'ROOT', folder), self.assertRaisesRegex(ValueError, 'Unexpected source type'):
             package.source_files()
 

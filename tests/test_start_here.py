@@ -4,6 +4,7 @@ import importlib.util
 import json
 import contextlib
 import io
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -29,8 +30,11 @@ class FirstDraftTests(unittest.TestCase):
     def test_drag_paths_and_literal_spaces(self):
         self.assertEqual(start.parse_source(str(self.source)), self.source)
         self.assertEqual(start.parse_source(start.shlex.quote(str(self.source))), self.source)
-        escaped = str(self.source).replace(' ', '\\ ').replace("'", "\\'")
-        self.assertEqual(start.parse_source(escaped), self.source)
+        if os.name == 'nt':
+            self.assertEqual(start.parse_source('"' + str(self.source) + '"'), self.source)
+        else:
+            escaped = str(self.source).replace(' ', '\\ ').replace("'", "\\'")
+            self.assertEqual(start.parse_source(escaped), self.source)
 
     def test_shell_syntax_is_not_executed(self):
         with self.assertRaises((ValueError, OSError)):
@@ -43,6 +47,8 @@ class FirstDraftTests(unittest.TestCase):
         self.assertEqual([t['type'] for t in plan['tracks']], ['video', 'text'])
         self.assertEqual(plan['tracks'][0]['segments'][0]['source'], str(self.source))
         self.assertTrue(all(t['segments'][0]['duration_us'] == 2000000 for t in plan['tracks']))
+        if os.name == 'nt':
+            self.assertTrue(Path(plan['tracks'][1]['segments'][0]['font_path']).is_file())
 
     def test_unsupported_media_is_rejected_not_transcoded(self):
         for change in ({'codec_name': 'hevc'}, {'pix_fmt': 'yuv420p10le'},
@@ -53,6 +59,13 @@ class FirstDraftTests(unittest.TestCase):
             data['streams'][0].update(change)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 start.make_plan(self.source, data, 'example')
+
+    def test_full_range_h264_is_accepted_without_touching_the_source(self):
+        self.media['streams'][0].update(pix_fmt='yuvj420p', color_range='pc')
+        before = self.source.read_bytes()
+        plan = start.make_plan(self.source, self.media, 'full-range')
+        self.assertEqual(plan['tracks'][0]['segments'][0]['source'], str(self.source))
+        self.assertEqual(self.source.read_bytes(), before)
 
     def test_multiple_video_streams_rejected(self):
         self.media['streams'].append(deepcopy(self.media['streams'][0]))
@@ -80,11 +93,11 @@ class FirstDraftTests(unittest.TestCase):
         self.assertEqual(len(jobs), 2)
         self.assertTrue(all('publish' not in c and 'export' not in c and 'create' not in c for c in calls))
         for job in jobs:
-            result = json.loads((job / 'next-steps.json').read_text())
+            result = json.loads((job / 'next-steps.json').read_text(encoding='utf-8'))
             self.assertFalse(result['draft_registered'])
             self.assertFalse(result['video_exported'])
             self.assertEqual(start.shlex.split(result['commands']['publish'])[2], 'publish')
-            self.assertIn(result['commands']['export'], (job / 'next-steps.md').read_text())
+            self.assertIn(result['commands']['export'], (job / 'next-steps.md').read_text(encoding='utf-8'))
         self.assertEqual(self.source.read_bytes(), b'unit test bytes')
 
 

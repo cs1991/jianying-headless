@@ -20,6 +20,8 @@
 该哈希与导入所用 Hypit Build 的最终视频归档记录一致。
 剪映原生输出 SHA-256：`b545155bca0e58ccd72ef17e38239a921ecea2b0f995410497d50fd7c9958ffb`。
 四份公开文件的精确 SHA 和大小固定在 `tools/check_package.py` 的 `PUBLIC_MEDIA`；不放开其他媒体扩展名。
+另有单独锁定哈希与大小的 Windows 内置音效 `assets/sfx/啵1.wav`，记录在同一检查器的
+`PACKAGED_AUDIO` 白名单中；其它本地 WAV 仍不进入项目包。
 
 本例是可编辑素材和基础时间线的交接，不是视觉无损转换。文字样式、裁切以及个别补充画面的显示时机有差异，
 例如两份 37 秒画面的补充内容不同；不可据此宣称逐帧相同。详见[协作案例](../HYPIT-COLLABORATION.md)。

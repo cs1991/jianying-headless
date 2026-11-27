@@ -9,9 +9,14 @@ New `jy14-headless-plan/v1` text segments accept an optional `font_path`:
 
 The builder sets both the material's `font_path` and its serialized
 `content.styles[*].font.path` before the first encode. Omitting the parameter
-keeps the original default; an invalid explicit parameter fails instead of
+keeps the platform default; an invalid explicit parameter fails instead of
 falling back. The per-project Hypit conversion should supply the actual font
 file used by the selected completed build, not a CSS family name.
+
+Windows resolves a fallback only for text segments without `font_path`.
+`--font` applies to both the native draft and its preview; otherwise it tries
+Jianying's bundled default followed by Windows YaHei/SimHei/Arial. Explicitly
+assigned segment fonts take precedence and need no bundled default font.
 
 Existing ordinary text can use `jy14-edit-plan/v1`:
 
@@ -31,9 +36,11 @@ the original source font after a successful build does not break the draft.
 Export staging copies these dependencies and remaps both outer and serialized
 paths, including the native relative/placeholder spellings.
 
-Scope: one font file per text segment, ordinary local font identities, no
-online font lookup. Font collections, variable fonts and registered/online
-font replacement are rejected. The implementation does not rasterize text or
+On Windows, static TTC/OTC collections are also accepted and kept byte-for-byte;
+the collection's face at index 0 is bound. macOS continues to accept standalone
+OTF/TTF files only. Variable fonts and registered/online font replacement are
+rejected on both platforms. Scope is one font file per text segment and ordinary
+local font identities, with no online font lookup. The implementation does not rasterize text or
 claim identical line wrapping, glyph fallback, CSS sizes or pixel output.
 Runtime profiles, application/codec pins and retired-effect rejection remain
 unchanged.
@@ -46,7 +53,7 @@ project root, install it into a virtual environment and use that interpreter:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-fonts.txt
-.venv/bin/python skills/yichen-jianying-edit/scripts/headless_draft.py --help
+.venv/bin/python skills/juxing-jianying-edit/scripts/headless_draft.py --help
 ```
 
 The pinned fontTools 4.60.2 supports the project's Python 3.9 minimum. Use this
@@ -102,7 +109,8 @@ regressions cover replaced and still-referenced fonts, missing old files, nested
 timelines, per-plan parse reuse, and source changes before copying.
 Additional regressions cover legacy edit evidence with draft-local fonts,
 missing/invalid new inventories, static macOS system fonts, truncated outlines,
-variable fonts, and complete standard-library-only subprocess workflows.
+variable fonts, Windows TTC collection parsing and byte-preserving snapshots,
+and complete standard-library-only subprocess workflows.
 Directory-alias regressions cover new builds and font edits, copy deduplication,
 and verification/export staging after removing the input font.
 Platform-font cases report a skip if their required local fixture is unavailable.

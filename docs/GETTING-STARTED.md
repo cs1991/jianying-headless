@@ -17,7 +17,7 @@
 | 程序身份 | 必须通过项目检查；只看到相同版本号还不够 |
 | 编译工具 | 已验组合为 Apple clang 21.0.0 / macOS SDK 26.5；其他组合最终仍须匹配固定构建哈希 |
 | Python | 3.9 或以上 |
-| 素材 | 至少 2 秒的本地 H.264、yuv420p 视频；首次建议普通 SDR MP4 |
+| 素材 | 至少 2 秒的本地 H.264、yuv420p 或 yuvj420p 视频；首次建议普通 SDR MP4 |
 
 **尚未完成另一台独立 Mac 的完整验收。** 目前已验证本机 11.5.0，以及从仅含 Git 源码的新目录重新编译、体检、构建和原生导出的流程；不等于所有 11.5.0 安装包和电脑均兼容。
 
@@ -133,7 +133,7 @@ python3 tools/start_here.py check
 
 ```bash
 python3 tools/build_native_codec.py
-python3 skills/yichen-jianying-edit/scripts/headless_draft.py doctor
+python3 skills/juxing-jianying-edit/scripts/headless_draft.py doctor
 ```
 
 **成功标志：**构建输出 `built-and-verified`，或已构建时输出 `already-valid`；随后 doctor 输出 `"status": "ok"`，11.5.0 对应 `"app_version": "11.5.0"`。
@@ -189,7 +189,7 @@ python3 tools/start_here.py build
 **成功标志：**输出 `"status": "verified"`，并确认素材未变、活动数据一致。
 这一步检查原生保存是否保留工程结构；只有亲自播放，才能确认画面和声音符合预期。
 
-验收前若自行改过文字、时间线或音量，verify 与原计划比较时可能正确地报错。不要为了通过而丢掉手工修改；先用未改过的练习稿跑通，再进入[独立副本编辑流程](../skills/yichen-jianying-edit/references/edit-existing-macos.md)。
+验收前若自行改过文字、时间线或音量，verify 与原计划比较时可能正确地报错。不要为了通过而丢掉手工修改；先用未改过的练习稿跑通，再进入[独立副本编辑流程](../skills/juxing-jianying-edit/references/edit-existing-macos.md)。
 
 ## 可选：导出 MP4
 
@@ -225,6 +225,6 @@ python3 tools/start_here.py build
 
 ## 跑通之后
 
-先读 [计划格式](../skills/yichen-jianying-edit/references/headless-macos.md)，再尝试多轨、变速和字幕。
-需要 Agent 协助时再安装[配套 Skill](../skills/yichen-jianying-edit/README.md)；基本流程不依赖任何 Agent。
+先读 [计划格式](../skills/juxing-jianying-edit/references/headless-macos.md)，再尝试多轨、变速和字幕。
+需要 Agent 协助时再安装[配套 Skill](../skills/juxing-jianying-edit/README.md)；基本流程不依赖任何 Agent。
 完整兼容边界及未解决问题见 [验证状态](VERIFICATION.md)。

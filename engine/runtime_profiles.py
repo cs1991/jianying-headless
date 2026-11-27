@@ -14,13 +14,14 @@ EXPORT_PROFILES = frozenset(PROFILE_PREFIX + v for v in ('11.5.0', '11.4.2'))
 UI_EXPORT_PROFILES = frozenset((PROFILE_PREFIX + '11.6.0',))
 # Captured draft resources are reviewed per runtime in the UI, independently of export ABIs.
 RESOURCE_PROFILES = frozenset(PROFILE_PREFIX + v for v in ('11.6.0', '11.5.0', '11.4.2'))
-EDIT_PROFILES = frozenset(PROFILE_PREFIX + v for v in ('11.6.0', '11.5.0', '11.4.2', '11.4.0'))
+WINDOWS_EDIT_PROFILE = 'jy14-headless-windows-11.6.0.14552'
+EDIT_PROFILES = frozenset(PROFILE_PREFIX + v for v in ('11.6.0', '11.5.0', '11.4.2', '11.4.0')) | frozenset((WINDOWS_EDIT_PROFILE,))
 RESOURCE_CAPTURE_PROFILE = PROFILE_PREFIX + '11.4.2'
 TIMELINE_SCHEMAS = frozenset((('185.0.0', 360000), ('187.0.0', 360000), ('189.0.0', 360000)))
 # Saved formats newer than the builder's 185 are accepted only on runtimes observed reading them:
 # 11.5.0 writes 187; 11.6.0 reads 187 copies and writes 189.
 SCHEMA_RUNTIMES = {'187.0.0': frozenset(PROFILE_PREFIX + v for v in ('11.5.0', '11.6.0')),
-                   '189.0.0': frozenset((PROFILE_PREFIX + '11.6.0',))}
+                   '189.0.0': frozenset((PROFILE_PREFIX + '11.6.0', WINDOWS_EDIT_PROFILE))}
 # Exact native UI save upgrades: runtime -> ({source schemas}, saved schema, stamped app version).
 SAVE_UPGRADES = {PROFILE_PREFIX + '11.5.0': (frozenset(('185.0.0',)), '187.0.0', '11.5.0'),
                  PROFILE_PREFIX + '11.6.0': (frozenset(('185.0.0', '187.0.0')), '189.0.0', '11.6.0')}
@@ -31,7 +32,7 @@ def validate_timeline_schema(timeline, runtime_profile=None):
     if type(schema[1]) is not int or schema not in TIMELINE_SCHEMAS:
         raise ValueError('Unexpected native timeline version')
     if runtime_profile is not None:
-        known = {PROFILE_PREFIX + version for version in PROFILES}
+        known = {PROFILE_PREFIX + version for version in PROFILES} | {WINDOWS_EDIT_PROFILE}
         readers = SCHEMA_RUNTIMES.get(schema[0])
         if runtime_profile not in known or (readers is not None and runtime_profile not in readers):
             raise ValueError('Native timeline schema is incompatible with this runtime profile')

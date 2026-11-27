@@ -115,7 +115,8 @@ def probe(path):
     path = regular_file(path)
     before = path.stat()
     data = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams', '-show_format',
-                                              '-of', 'json', str(path)]))
+                                              '-of', 'json', str(path)],
+                                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)))
     video = [s for s in data['streams'] if s['codec_type'] == 'video' and not s.get('disposition', {}).get('attached_pic')]
     audio = [s for s in data['streams'] if s['codec_type'] == 'audio']
     require(len(video) <= 1 and len(audio) <= 1 and (video or audio), 'Only one video/audio stream per source is supported')
@@ -197,7 +198,7 @@ def validate_plan(plan):
                 allowed |= {'scale', 'x', 'y', 'rotation', 'opacity', 'mask', 'transition_out'}
             elif kind == 'text':
                 allowed = {'start_us', 'duration_us', 'text', 'size', 'x', 'y', 'color', 'border_color', 'border_width',
-                           'keyframes', 'opacity', 'text_effect', 'font_path'}
+                           'keyframes', 'opacity', 'text_effect', 'font_path', 'single_line'}
             elif kind in {'filter', 'effect'}:
                 allowed = {'start_us', 'duration_us', 'name', 'strength' if kind == 'filter' else 'params'}
             keys(seg, allowed, 'Segment')
@@ -212,6 +213,10 @@ def validate_plan(plan):
             duration = max(duration, prior_end)
             if kind == 'text':
                 require(isinstance(seg.get('text'), str) and seg['text'].strip(), 'Text must be nonempty')
+                if 'single_line' in seg:
+                    require(type(seg['single_line']) is bool, 'single_line must be boolean')
+                    require(not seg['single_line'] or not any(c in seg['text'] for c in '\r\n\u2028\u2029'),
+                            'Single-line text contains a line break')
                 number(seg.get('size', 6), 'Text size', 1, 100)
                 number(seg.get('border_width', .05), 'Border width', 0, 1)
                 for field in ('color', 'border_color'):
@@ -270,6 +275,8 @@ def text_material(material, seg):
             stroke['content']['solid']['color'] = rgb(border)
     material.update(content=json.dumps(content, ensure_ascii=False, separators=(',', ':')),
                     font_size=size, text_color=color, border_color=border, border_width=width)
+    if seg.get('single_line'):
+        material['force_apply_line_max_width'] = False
 
 
 def timeline_for(plan, assets, target, tid, bp, font_assets=None):
@@ -546,6 +553,9 @@ def verify_structure(timeline, metadata, plan, assets, target, allow_native_reso
                     fonts.verify_binding(material, font_asset, target)
                 content = json.loads(material['content'])
                 require(content['text'] == spec['text'], 'Subtitle text changed')
+                if spec.get('single_line'):
+                    require(material.get('force_apply_line_max_width') is False,
+                            'Single-line wrapping setting changed')
                 expected_length = len(spec['text'].encode('utf-16-le')) // 2
                 require(content['styles'], 'Text style disappeared')
                 for style in content['styles']:

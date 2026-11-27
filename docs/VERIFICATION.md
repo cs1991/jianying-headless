@@ -1,5 +1,226 @@
 # 验证状态
 
+## 2026-11-06：Windows/macOS 功能对齐复核
+
+补齐 Windows 主视频连续性规则：原生多轨和 FFmpeg 计划都要求主视频从时间零开始且片段连续；
+新增首段偏移、片段间隙和连续通过回归。Windows FFmpeg 预览增加静态/关键帧文字旋转，
+真实导出后的字幕边界检查确认画面围绕文字中心旋转。
+
+Windows Skill 入口 `export` 现在默认调用固定 Jianying 11.6.0.14552 的 native ExportService；
+FFmpeg 渲染须显式指定 `--backend windows-ffmpeg`，渲染快照使用 `render-export`。当前合成
+smoke 输出 640x360、30 fps、H.264/AAC、60/60 帧，完整解码通过，源 build 未变；未登记草稿、
+未使用用户媒体、未调用 UI。
+
+检查：全量 `python -m unittest discover -s tests -v` 为 239 项通过、6 项 macOS 专属跳过；
+`python engine/test_windows_ffmpeg.py` 为 19/19；`python tools/check_package.py` 通过；
+Windows `doctor` 识别精确 11.6.0.14552 profile。
+
+Windows `from-compiled` 现将 `啵1` 默认绑定至项目内置的
+`assets/sfx/啵1.wav`（5376 字节，SHA-256
+`66a85ac8a7670769f931b27b37d83d8aaf1a548e43bf7c775b772e55de0ad449`）；
+`--sound 啵1=PATH` 保留为显式覆盖。`cached-sound --name 啵1` 校验该打包素材。
+包检查只为这一条 WAV 路径放行，并核验固定哈希与大小。
+
+剩余对齐差异已列入[平台矩阵](PLATFORM-PARITY.md)：macOS 的 `轻微抖动` 没有已验证的 Windows
+原生资源绑定，Windows 的 `摇摆` 是不同资源；Windows `啵1` 使用项目提供的 WAV，不复用
+macOS 缓存音频字节。REA 6.4.0 对
+Windows `videoeditor.dll` 的 PE 资源枚举只得到 1 个不透明资源项（REA Evidence `ev_d461e94c2bd368054c463363f50a924bead19c29b993684b4679a6dc32923088`）；本轮 Ghidra provider 未配置，
+没有新增函数级分析证据。Windows 原生捕获效果范围、其它应用版本及多样工程形状仍受矩阵所述
+资源和 fixture 验收范围限制；现有证据尚不足以声明两端完全对齐。
+
+## 2026-11-06：Windows native headless exporter 与 TTC 字体
+
+修复 Windows 本机字体集合流程：静态 `.ttc` / `.otc` 使用 fontTools 校验集合结构，
+绑定第 0 面并以原字节写入草稿；macOS 仍只接受独立 `.ttf` / `.otf`。此前默认合成
+smoke 使用 `C:\Windows\Fonts\msyh.ttc`，暴露出两项 Windows 缺口：字体格式被拒绝，且显式
+字体绑定在校验内置 macOS blueprint 路径时误走 Windows 相对路径规则。本次修复保留严格
+的 source path/hash 校验，只允许内置默认字体的成对字符串在替换前一致。
+
+`python tools/smoke_test.py --export` 在 Windows 上显式路由至 `export --backend native`，
+通过 build、verify-build 和 Jianying 11.6.0.14552 ExportService 输出：640x360、30 fps、
+H.264/AAC、60/60 帧，完整解码通过，源 build 哈希未变。输出 SHA-256 为
+`2e91efbb6b0020dcf0d6f36e6b805c1560a430922e816a94688542939e6fbd6a`；
+0.5 秒抽帧可见完整中文标题“私有源码打包测试”。构建包含 19.7 MB TTC 原字节和
+Windows 默认 TTF 依赖。临时 smoke 工作目录为 `work/package-smoke-olqmwf7h/`。
+
+验证：`tests.test_windows_font_collections` 2/2、`tests.test_smoke_export_route` 2/2 通过；
+Windows FFmpeg 专项 15/15；项目全量回归 237 项通过、6 项 macOS 专属跳过；
+`tools/check_package.py` 通过。剪映 UI 当前已运行，但窗口接口未暴露可确认的工程上下文，
+因此本轮没有打开或保存该临时 build；UI 保存与冷重开仍单独待验。以上是固定 Windows
+11.6.0.14552、本机字体和合成 fixture 的证据，不覆盖任意字体集合或其它应用版本。
+
+## 2026-11-06：Windows 新手构建与 FFmpeg 导出
+
+使用仓库公开视频 `docs/media/hypit-original-preview.mp4` 执行
+`python tools/start_here.py build --source docs/media/hypit-original-preview.mp4`，生成
+`work/first-draft-bg5tfan6/build`。`start_here` 的构建与 `verify-build` 均通过，
+源素材 SHA-256 保持不变，草稿尚未登记到剪映首页。随后按其生成的绝对路径命令执行
+`headless_draft.py export`，Windows FFmpeg backend 输出完整解码通过，构建快照未变化。
+
+这验证了 Windows 入门构建、路径生成和 FFmpeg 输出链路；没有打开或修改剪映工程，
+不构成剪映 UI 保存、原生效果渲染或原生 headless exporter 证据。
+
+## 2026-11-06：Windows 复合草稿剪映 UI 导出
+
+复用 Windows 11.6.0.14552 的 `Windows Compound Persist Acceptance 20261104` 私有夹具。导出前的 `verify-live` 为 `verified`：父时间线 1 条复合轨、6 秒，子草稿 sidecar、活动镜像、依赖与唯一首页索引均通过；之前已完成剪映保存、完全退出、冷重开、打开子时间线检查及第二次保存回读。
+
+随后由剪映 Windows 导出对话框生成 MP4。`ui-export verify` 返回 `verified`：540x960、30 fps、H.264/AAC、180/180 帧，完整解码通过，容器时长 6.013991 秒；文件 3,982,702 字节，SHA-256 `092b7e681b49049323657cbad967cf9dac5722c4c853788771bf7bf19bfb6cba`。报告为 `work/windows-compound-ui-export-20261106/verification.json`。验收目录为本地忽略目录，不含第三方发布。
+
+这是固定 Windows 11.6 profile、一个 6 秒复合夹具和剪映 UI 导出路径的证据；不证明 Windows 原生 headless exporter、任意复合工程或其他版本已闭环。剪映导出过程会在草稿目录增加/更新备份与附件，报告保留了导出前后的文件清单。
+
+## 2026-11-05：Windows 原生花字冷重开与剪映 UI 导出
+
+四秒、540x960 / 30 fps 的 `Windows Cached Text Effect Verify R2 20261105` fixture 使用两段视频和单个可编辑文字，绑定本机剪映 11.6.0.14552 捕获的 `text-effect/综艺-裂缝花字`。首次打开确认花字样式选中、预览可用；保存、退出并冷重开后，`verify-live` 返回 `verified`，保留 2 条轨道、4 秒时长及该原生资源绑定。
+
+剪映 UI 导出为 MP4、原分辨率 540x960、30 fps。`ui-export verify` 返回 `verified`：H.264/AAC、120/120 帧、4.017007 秒、完整解码通过，输出 SHA-256 为 `402658a47a66ffc44d172db3bd28f748da592bf1e91a4ab6c333951a9a06b990`，大小 2,020,392 字节。2 秒抽帧确认新增文字层已进入成片；此项不代表与剪映预览逐像素一致。
+
+验收目录为忽略目录 `work/windows-cached-text-effect-build-r2-20261105/`、`work/windows-cached-text-effect-publish-r2-20261105/` 和 `work/windows-cached-text-effect-ui-export-r2-20261105/`。范围仅为一个原生文字效果资源、一个两段视频 fixture 和固定 11.6.0.14552 profile；FFmpeg 预览不渲染该 native effect，其他文字效果及 Windows 原生 headless exporter 仍未完成。
+
+## 2026-11-05：Windows 原生 dissolve 资源保存回读
+
+四秒、540x960 / 30 fps 的两段视频 fixture 在 Jianying Pro 11.6.0.14552 打开后，时间线上显示原生转场片段，右侧参数面板显示“叠化”和 0.4 秒时长。Ctrl+S 保存并退出剪映后，`verify-live` 返回 `verified`，报告 `native_resource_bindings: ["transition/dissolve"]`；转场资源路径重写到剪映缓存，缓存文件清单与资源包哈希均匹配。回读比较新增了严格的位置归一化：仅接受转场引用从 `extra_material_refs` 尾部移动至索引 2，其他引用及顺序仍逐项校验。
+
+报告保存在忽略目录 `work/windows-native-dissolve-live-20261105.json`。本轮实体 Escape 中断了重新启动剪映的桌面操作，因此这次记录覆盖 UI 打开、参数检查、保存、退出和 `verify-live`，不包含冷重开证据；也不等同于原生 headless 导出或成片验证。范围仅为本机精确 11.6.0.14552 profile、单一“叠化”资源和一个两段样例。
+
+实现与回归：`test_windows_multitrack.py` 19/19 通过，包含非转场引用重排与未观察位置的拒绝用例；本轮全量 `python -m unittest discover -s tests -v` 为 203 项通过、6 项 macOS 专属跳过；`python tools/check_package.py` 通过，128 个源码文件。
+
+## 2026-11-04：Windows 多轨、既有草稿编辑及复合路径补齐
+
+本节最初记录代码路径与离线测试。随后已在同一日期完成一个真实 Windows 11.6 多轨和 UI 导出验收，详见下方“Windows 三轨冷重开与剪映原生导出”。
+
+本轮继续完成 Windows 11.6.0.14552 的三个缺失代码路径，并纠正文档中的旧矩阵：
+
+| 能力 | 本轮实现与证据 | 尚缺证据 |
+| --- | --- | --- |
+| 原生多轨构建 | `build --backend native-multitrack` 构造剪映原生 video/audio/text 轨，媒体/字体依赖按路径、大小、SHA-256 清单固定；离线测试与一个 11.6 本机 UI 冷重开样例通过 | 只覆盖本机公开视频、合成 WAV、双段文字的 6 秒单样例 |
+| 既有草稿编辑 | `edit inspect/build/verify-build/publish` 使用 Windows runtime、路径和 codec；inspect 输出可直接作为 edit plan 的 draft ID 与 timeline SHA-256 前置条件；支持共享编辑层的受限原生操作集；2026-11-05 完成一个 Windows 11.6 私有副本 UI 保存/冷重开验收 | 仅覆盖 1 个 6 秒三轨私有副本；云工程、多时间线及未知关系继续拒绝 |
+| 复合片段 | Windows 11.6 blueprint、组合片段 wrapper、`subdraft/<child-id>/` sidecars 可离线构建、校验和回读；原有结构/路径不因打包重建而丢失 | 首页登记仍禁止，未验证原生修改后的子草稿持久化 |
+| UI 导出 | `ui-export` 识别 native build 和 existing-edit build；离线测试及一个剪映 11.6 原生 MP4 导出通过 | 只覆盖本机三轨验收草稿和原分辨率 540x960 / 30 fps 设置 |
+| 剪映原生无界面导出 | Ghidra 12.1.4 定向反汇编/伪代码覆盖 `IDraftExport` 工厂、构造器、两个未命名 vtable 请求路径、sequence 状态查询及异步 helper，并覆盖 `NewVEWrapper::export_start/cancel`、`multi_export_start` | 宿主调用顺序、精确配置布局、可调用 ABI 与成片输出仍未验证；运行时没有加入猜测偏移 |
+| Windows FFmpeg 视觉扩展 | 效果轨 `light-shake` 的时间区间/参数进入渲染快照；六种蒙版支持 feather，矩形蒙版支持圆角；真实 FFmpeg 输出完整解码并通过软边像素断言 | `light-shake` 采用 crop-motion 近似，不是剪映 shader；FFmpeg 视觉支持不构成 native-multitrack 原生资源节点 |
+
+Windows 11.6 DLL 文件大小为 72,547,608 字节，profile SHA-256 为
+`8cfcbb612ccd946df974428977b1902736c1de0ae561e20c26cbd4ea86099cb1`。本机 Ghidra 12.1.4 / REA 6.4.0
+provider 检查通过。`pefile` 静态读取到 13,711 个导出表条目；自定义只读 Ghidra headless 脚本已成功
+提取导出工厂、虚函数及相关 helper 的函数级反汇编/伪代码。REA 的完整分析和单函数 provider 请求仍分别在 330 秒超时。
+`NewVEWrapper::export_start` 使用 `this + 0x118`、`this + 0x5c0` 与 `this + 0x610` 的对象状态；
+该观察仍不足以推导完整 ABI。函数输出、脚本与边界见
+[Windows Ghidra 记录](evidence/windows-ghidra-setup.md)。
+
+初始本机检查中，编辑副本 `verify-build` 返回 `verified`，并报告
+`source_written: false`、`live_written: false`。该副本随后完成的 UI 保存、冷重开和两次 `verify-live` 结果见下方
+“Windows 既有草稿私有副本冷重开”。此前剪映仍运行时触发的 UI 导出关闭检查失败，未创建 job；此失败没有被计作导出验收。
+
+## 2026-11-05：Windows 原生“摇摆”效果资源冷重开
+
+新建的四秒 video/text/effect 草稿使用本机 11.6.0.14552 捕获的 `effect/摇摆`
+资源（resource ID `7399494582603468066`，资源树 SHA-256
+`f2abd864eabc2bed96d21f77330f0ef2212041ffd8853f94fea5097cc667b0eb`）。剪映 UI
+打开并播放后保存、完全退出、冷重开；效果轨仍存在，随后 `verify-live` 返回
+`verified`，并列出 `native_resource_bindings: ["effect/摇摆"]`。验证覆盖效果材质、
+`speed`/`range` 参数、片段引用、拷贝资源逐文件哈希及草稿首页索引。证据在忽略目录
+`work/windows-native-effect-acceptance-20261105/`。
+
+此结果只覆盖“摇摆”这一效果和一个本机 fixture。构建记录明确标记 FFmpeg 预览未渲染原生效果；
+尚不能据此宣称 Windows 原生转场、滤镜、文字效果或其他视频效果已支持。Windows 原生无界面
+导出 ABI 与实际 MP4 输出仍未闭环。
+
+| 本轮仓库检查 | 结果 |
+| --- | --- |
+| Windows 专项（多轨、编辑、复合、草稿、UI 导出、compiled plan） | 全集测试中 Windows 专用多轨、编辑、复合和 UI 导出测试均通过 |
+| `python tools/check_package.py` | source-checks-passed，126 个源文件；未把运行时程序库加入分发 |
+| `python -m unittest discover -s tests -v` | 184 项，178 通过、6 项 macOS 专属跳过 |
+| `python -m unittest engine.test_windows_ffmpeg -v` | Windows FFmpeg 专项 15/15 通过，包含完整解码、静音间隙、多条字幕、关键帧、六种蒙版、feather/圆角、叠化、抖动近似和字体资源 |
+| `python tools/smoke_test.py --export` | 合成媒体的 Windows 构建、快照校验和 H.264/AAC FFmpeg 导出通过；源素材未变、未登记草稿；本地证据位于 `work/package-smoke-93vao3gu/` |
+| `python tools/windows_ci_evidence.py` | Windows 公开样例、空格路径、逐段中文字体、重叠字幕、0.5 音量渲染通过；测得增益 -6.000 dB（理论 -6.021 dB）；未登记草稿，证据位于 `work/windows-ci-e03bc910c7-export/` |
+| `python -m compileall -q engine skills/juxing-jianying-edit/scripts tools tests` | 通过 |
+| `git diff --check` | 通过 |
+
+新建多轨、既有草稿编辑和复合片段的边界仍分别记录，不能互相替代。2026-11-04 后续多轨与 UI 导出验收见下一节；2026-11-05 既有草稿编辑副本持久化验收见下文。复合子草稿持久化已由独立样例验收；Windows 原生无界面导出 ABI 仍未闭环。本轮源工程未修改。
+
+## 2026-11-05：Windows 既有草稿私有副本冷重开
+
+在 Jianying Pro 11.6.0.14552 打开 `Windows Full Port Edit Copy 20261104` 私有副本。界面中可见竖屏视频、两段文字、独立音频和 6 秒三轨时间线；播放预览后通过 Ctrl+S 保存，界面提示已保存至草稿箱。完全退出剪映后，`edit verify-live` 返回 `verified`；重新启动剪映并从首页再次打开同一副本，视频预览和三轨时间线仍在。再次完全退出后，第二次 `verify-live` 仍返回 `verified`：`operations=1`、`duration_us=6000000`、`tracks=3`、`source_files_unchanged=true`、`preserved_fields_verified=true`、`active_mirrors_equal=true`、`home_index_entries=1`。
+
+两次报告分别保存在忽略目录 `work/windows-full-port-edit-live-20261105.json` 和 `work/windows-full-port-edit-live-20261105-cold.json`。这只验收当前主机、固定 Windows 11.6 profile 和一个编辑副本；不代表云工程、多时间线、所有编辑操作或其他版本均已通过。
+
+## 2026-11-04：Windows 三轨冷重开与剪映原生导出
+
+使用 `Windows Full Port Acceptance 20261104` 独立三轨副本（仓库公开视频样例、6 秒本机合成 WAV、两段可编辑文字）在剪映 11.6.0.14552 实测：
+
+| 检查 | 结果 |
+| --- | --- |
+| 剪映打开与预览 | 时间线显示独立视频、音频、文字轨；预览画面正常，时间线总长 6 秒 |
+| 剪映保存与退出 | Ctrl+S 保存；退出工程和应用后，`verify-live` 检查 3 条轨道、6 秒时长、媒体与字体依赖 SHA、唯一首页索引均通过 |
+| 冷重开 | 完全退出后重新启动剪映并重新打开三轨草稿；轨道与预览仍可见；再次退出后 `verify-live` 通过 |
+| 剪映原生 UI MP4 | 导出设置为 MP4、原分辨率 540x960、30 fps、未分离导出音频、未启用增强分辨率；界面显示导出成功 |
+| 成片校验 | `ui-export verify` 为 `verified`；H.264/AAC，180/180 帧，6.013991 秒容器时长，完整解码通过；SHA-256 `b5ee59e0b88f906d8e43600941f8086da183d2d3469fe66d4cadc3c2d292ce6f`，3,984,061 字节 |
+| 保存与导出的边界 | 剪映保存重写/省略了已记录的默认字段并重盖设备戳记，按本机精确 11.6 profile 回读；导出器新增少量项目附件，源三轨、素材哈希和索引仍通过验证 |
+
+验收目录保留于忽略目录 `work/windows-full-port-acceptance-build/`、`work/windows-full-port-acceptance-ui-export/`。这只证明当前 Windows 主机、固定剪映版本和该 6 秒 fixture；不代表既有草稿编辑副本、复合片段或任意效果资源已具备 UI 持久化，也不代表其他版本或机器已兼容。
+
+## 2026-11-04：Windows 11.6 复合子草稿冷重开
+
+独立副本 `Windows Compound Persist Acceptance 20261104` 用 6 秒视频/音频/双字幕子时间线包装为复合片段。剪映 11.6.0.14552 首次保存后完全退出；再次启动并从首页重开，父时间线预览可用，双击复合片段后子时间线显示视频、音频及两段文字轨。第二次保存并完全退出后，`windows_edit.verify_live` 核验通过：
+
+| 检查 | 结果 |
+| --- | --- |
+| 根复合片段 | timeline、owner/material ID 与默认附属资源引用完整；仅对 Windows 原生保存压缩默认字段和默认引用重排做了上下文限定的规范化 |
+| 子草稿 sidecar | `draft_content.json`、`sub_draft_config.json`、封面路径和 wrapper identity 全部一致，子时间线 3 轨/6 秒 |
+| 草稿依赖与索引 | 视频/音频 SHA、活动镜像、唯一首页索引通过；源草稿文件清单不变 |
+| 范围 | 固定 Windows 11.6 profile 与一份合成验收夹具；不覆盖任意既有复合工程、效果资源或其他版本 |
+
+据此仅放开 `jy14-headless-windows-11.6.0.14552` 的 compound `edit publish`。该证据不开放 macOS 或其他 Windows profile，也不证明 Windows 原生 headless 导出。
+
+## 2026-11-04：Windows 11.6 原生几何遮罩保存回读
+
+隔离副本 `Windows Native Masks Acceptance 20261104` 使用六段本地视频，分别绑定
+circle、rectangle、line、mirror、star、heart 原生遮罩。剪映预览确认六种形状生效；保存并完全退出后，
+`headless_draft.py verify-live --build work/windows-native-masks-acceptance-build` 返回 `verified`：
+
+| 检查 | 结果 |
+| --- | --- |
+| 原生资源 | 六个资源包与本机已审阅清单逐文件 SHA-256 / size 一致；heart 保持草稿内路径，其余五项被剪映重写为精确的效果缓存路径 |
+| 遮罩参数 | 非默认宽高、羽化、圆角和比例保留；剪映只省略已确认的默认配置值 |
+| 片段引用 | 每个 mask 引用从列表末尾移至索引 2；其他引用顺序保持一致；缺省的 `enable_video_mask=true` 仅按该保存行为规范化 |
+| 草稿完整性 | 1 条视频轨、6 秒时长、时间线与草稿身份、素材依赖、媒体库登记及首页索引均通过 `verify-live` |
+| 回归覆盖 | `test_windows_multitrack.py` 11 项通过，含资源篡改、非默认引用重排、错误位置及禁用值拒绝检查 |
+
+这只验证固定 Windows 11.6.0.14552 主机上的六种原生几何遮罩和该保存路径；不代表转场、滤镜、视频效果、文字效果或其他 Windows 版本已经移植完成。
+
+## 2026-11-04：Windows 11.6.0.14552 原生草稿
+
+这是 Windows 原生草稿路径的初始验收记录；其 UI 导出待验状态已由上文同日的三轨验收补齐。
+
+新增 Windows 原生草稿后端，版本范围固定为剪映专业版 **11.6.0.14552**，并按应用程序与
+`videoeditor.dll` 的固定 SHA-256 校验本机安装。MSVC x64 从源码构建元数据编解码桥；运行链路为
+FFmpeg 渲染计划，再把已完整解码的 MP4 放入剪映单主轨片段。
+
+| 检查 | 结果 |
+| --- | --- |
+| `doctor` / 本机身份 | 应用版本、应用与 `videoeditor.dll` 指纹、桥接构建、FFmpeg / FFprobe 均通过 |
+| 默认 `build` / `verify-build` | 3 秒、1280×720、30 fps 探测样例通过；输出为一个 `flat-render.mp4` 主轨片段 |
+| `publish` / 剪映首页 | 样例登记成功，保留本机草稿与首页索引 |
+| 原生打开与保存 | 剪映显示草稿名、3 秒主轨片段和预览画面；保存后的密文、设置、封面及目录布局由剪映重写 |
+| 冷重开 / `verify-live` | 完全退出剪映后重新打开样例；时间线 ID、单片段结构、元数据身份、素材哈希及唯一首页索引通过 |
+| 原生 build 的 `export` | 使用构建内的已校验渲染快照再导出 MP4；完整解码和来源构建未变检查通过 |
+| `render-build` / `render-verify-build` / `render-export` | 独立 FFmpeg 快照命令完整通过，不需要剪映草稿构建 |
+| Windows 只读 `inspect` | 要求剪映退出、默认草稿根目录、加密元数据回读及前后文件清单一致；轨道/片段摘要输出到独立报告 |
+| 本机签名报告 | 应用与 DLL 指纹匹配，WinVerifyTrust Authenticode 验证通过；验证仅使用本地信任缓存 |
+| 源码包 / 自动测试 | `tools/check_package.py`、`tools/smoke_test.py --export`、编译检查通过；`tests/` 157 项通过、6 项 macOS 专属跳过；Windows FFmpeg 专项 13 项通过 |
+| Windows `ui-export plan/verify` | 命令已接入，MP4 容器、帧数、H.264/AAC 和完整解码的 5 项离线测试通过；后续真实剪映导出验收见本文件上方同日三轨记录 |
+
+UI 导出从剪映窗口输出成片、由工具验证，不是 Windows 原生无界面导出。后续已取得一例真实剪映端到端成片证据，
+不以 FFmpeg 快照代替；Windows 原生无界面导出仍独立未闭环。
+
+Ghidra 12.1.4 已安装并通过 REA provider 环境检查；REA 全量和 provider 定向请求在 330 秒处超时，
+但本地 Ghidra headless 脚本已取得导出相关函数伪代码。ABI 与初始化生命周期仍未闭环，见
+[安装与分析记录](evidence/windows-ghidra-setup.md)。
+
+Windows 草稿是**单段扁平化交接**，不是计划多轨结构的原生重建；来源切口、音轨、字幕、效果等已合成在视频片段中。
+本次只验当前机器上的精确剪映构建，不据此宣称其他剪映版本或干净机器已兼容。剪映保存会新增备份、时间线镜像和附件，
+所以 `verify-live` 检查语义结构、素材及索引，不要求保存后的文件清单与构建包逐字节相同。
+
 ## 2026-10-21：11.6.0 复合片段结构路径对齐 11.5.0
 
 复合片段卡在两道门禁上，都在 `native_compound.SUPPORTED_PROFILES`：**创建复合**与**读取含复合的草稿**。
@@ -403,7 +624,7 @@ X 中心逐帧相同；基线 Y 跨度 144 像素，候选跨度 0。该组使�
 
 ```bash
 python3 tools/build_native_codec.py
-python3 skills/yichen-jianying-edit/scripts/headless_draft.py doctor
+python3 skills/juxing-jianying-edit/scripts/headless_draft.py doctor
 python3 tools/check_package.py
 python3 -m unittest discover -s tests -v
 python3 tools/smoke_test.py --export

@@ -20,7 +20,7 @@ import urllib.parse
 import wave
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'skills/yichen-jianying-edit/scripts'))
+sys.path.insert(0, str(ROOT / 'skills/juxing-jianying-edit/scripts'))
 import edit_plan
 import openverse_sfx
 
@@ -235,9 +235,9 @@ class OpenverseCueTests(unittest.TestCase):
         compiled = edit_plan.compile_plan(self.raw)
         edit_plan.validate_compiled(compiled)
         compiled_path = self.folder / 'compiled.json'
-        compiled_path.write_text(json.dumps(compiled, ensure_ascii=False))
+        compiled_path.write_text(json.dumps(compiled, ensure_ascii=False), encoding='utf-8')
         plan_path = self.folder / 'headless-plan.json'
-        plan_path.write_text(json.dumps(headless_plan(compiled), ensure_ascii=False))
+        plan_path.write_text(json.dumps(headless_plan(compiled), ensure_ascii=False), encoding='utf-8')
         return compiled, compiled_path, plan_path
 
     def client(self, searches):
@@ -286,7 +286,7 @@ class OpenverseCueTests(unittest.TestCase):
         del legacy['openverse_sfx']
         edit_plan.validate_compiled(legacy)
         legacy_path = self.folder / 'legacy-compiled.json'
-        legacy_path.write_text(json.dumps(legacy, ensure_ascii=False))
+        legacy_path.write_text(json.dumps(legacy, ensure_ascii=False), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'no Openverse sound cues'):
             openverse_sfx.add(legacy_path, plan_path, self.folder / 'out.json', self.folder / 'openverse',
                               client=self.client({}))
@@ -306,7 +306,7 @@ class OpenverseCueTests(unittest.TestCase):
         self.assertEqual(summary['licenses'], {'cc0': 1, 'by': 0, 'by-nc': 1})
         self.assertTrue(summary['noncommercial_used'] and summary['attribution_required'])
         self.assertEqual(sum('api.openverse.org' in url for url in self.opener.requests), 2)
-        plan = json.loads(out.read_text())
+        plan = json.loads(out.read_text(encoding='utf-8'))
         tracks = [t for t in plan['tracks'] if t['name'].startswith('Openverse')]
         self.assertEqual([[s['start_us'] for s in t['segments']] for t in tracks], [[200000, 1333333], [1400000]])
         self.assertEqual([[s['volume'] for s in t['segments']] for t in tracks], [[0.5, 0.5], [0.3]])
@@ -314,11 +314,11 @@ class OpenverseCueTests(unittest.TestCase):
         self.assertEqual(tracks[1]['segments'][0]['duration_us'], 600000)  # clamped to the video end
         for segment in tracks[0]['segments'] + tracks[1]['segments']:
             self.assertGreaterEqual(openverse_sfx.probe_us(segment['source']), segment['duration_us'])
-        notice = (work / 'credits.md').read_text()
+        notice = (work / 'credits.md').read_text(encoding='utf-8')
         self.assertIn('CC BY-NC（禁止商用）', notice)
         self.assertIn('“Whoosh” by creator3', notice)
         self.assertIn('| 00:00.2 | pop | pop 2 |', notice)
-        report = json.loads((work / 'report.json').read_text())
+        report = json.loads((work / 'report.json').read_text(encoding='utf-8'))
         self.assertEqual((report['status'], len(report['placements'])), ('added', 3))
 
     def test_commercial_mode_fails_closed_without_safe_match(self):
@@ -327,23 +327,23 @@ class OpenverseCueTests(unittest.TestCase):
         out, work = self.folder / 'plan-sfx.json', self.folder / 'openverse'
         with self.assertRaisesRegex(RuntimeError, 'No usable Openverse sound for "whoosh"'):
             openverse_sfx.add(compiled_path, plan_path, out, work, commercial=True, client=client)
-        report = json.loads((work / 'report.json').read_text())
+        report = json.loads((work / 'report.json').read_text(encoding='utf-8'))
         self.assertEqual((report['status'], report['allowed_licenses']), ('failed', ['cc0', 'by']))
         self.assertIn('license=cc0%2Cby&', self.opener.requests[0])
         self.assertFalse(out.exists())
 
     def test_plan_must_match_compiled_and_not_be_augmented_twice(self):
         _, compiled_path, plan_path = self.compile_files([{'source_time': 0.3, 'openverse': 'pop'}])
-        plan = json.loads(plan_path.read_text())
+        plan = json.loads(plan_path.read_text(encoding='utf-8'))
         plan['tracks'].append({'type': 'audio', 'name': 'Openverse 音效 1', 'segments': []})
         twice = self.folder / 'twice.json'
-        twice.write_text(json.dumps(plan))
+        twice.write_text(json.dumps(plan), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'already has Openverse'):
             openverse_sfx.add(compiled_path, twice, self.folder / 'out-1.json', self.folder / 'work-1', client=self.client({}))
-        plan = json.loads(plan_path.read_text())
+        plan = json.loads(plan_path.read_text(encoding='utf-8'))
         plan['tracks'][0]['segments'][-1]['duration_us'] -= 1000
         short = self.folder / 'short.json'
-        short.write_text(json.dumps(plan))
+        short.write_text(json.dumps(plan), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'timeline length'):
             openverse_sfx.add(compiled_path, short, self.folder / 'out-2.json', self.folder / 'work-2', client=self.client({}))
         self.assertFalse((self.folder / 'work-1').exists() or (self.folder / 'work-2').exists())

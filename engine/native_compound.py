@@ -17,18 +17,23 @@ PROFILE = 'jy14-headless-macos-11.4.2'
 # back offline. This gates structure only. Home registration stays refused on
 # every runtime (require_publishable), and delivering a frozen snapshot still
 # needs an export path, which 11.6.0 does not have headlessly.
-SUPPORTED_PROFILES = frozenset((PROFILE, 'jy14-headless-macos-11.5.0', 'jy14-headless-macos-11.6.0'))
+SUPPORTED_PROFILES = frozenset((PROFILE, 'jy14-headless-macos-11.5.0', 'jy14-headless-macos-11.6.0',
+                               'jy14-headless-windows-11.6.0.14552'))
 BLUEPRINT = Path(__file__).with_name('compound-blueprint.json')
 SUBDRAFT_TOKEN = '##_subdraft_placeholder_536E1D01-0D97-4295-AA34-0CC47A957B82_##/'
 SIDECARS = {'draft_file_path': 'draft_content.json', 'draft_cover_path': 'draft_cover.jpg',
             'draft_config_path': 'sub_draft_config.json'}
+PERSISTENCE_PROFILE = 'jy14-headless-windows-11.6.0.14552'
 
 
 def require_publishable(root):
-    """Keep live registration closed until native save/reopen preserves sidecars."""
-    j.require(not root.get('materials', {}).get('drafts'),
-              'Compound live registration is blocked: native 11.4.2 save loses the subdraft project directory; '
-              'offline construction/export does not establish editable persistence')
+    """Allow compound registration only on the Windows profile with cold-reopen evidence."""
+    if not root.get('materials', {}).get('drafts'):
+        return
+    profile = getattr(getattr(j, 'nd', None), 'PROFILE', '')
+    j.require(profile == PERSISTENCE_PROFILE,
+              'Compound live registration remains outside the verified persistence profile')
+    list(graph(root))
 
 
 def graph(root):
@@ -51,11 +56,22 @@ def graph(root):
     yield from walk(None, root, 0)
 
 
-def validate(root, basic_validation):
+def validate(root, basic_validation, allow_zero_duration_wrapper=None):
+    if allow_zero_duration_wrapper is None:
+        allow_zero_duration_wrapper = getattr(j.nd, 'PROFILE', '') == \
+            'jy14-headless-windows-11.6.0.14552'
     rows = list(graph(root))
     for _, timeline in rows:
         end = basic_validation(timeline)
-        j.require(abs(end - timeline.get('duration', 0)) <= 1, 'Compound timeline duration does not match its clips')
+        zero_duration_wrapper = (allow_zero_duration_wrapper and timeline.get('duration') == 0
+                                 and len(timeline.get('tracks', [])) == 1
+                                 and timeline['tracks'][0].get('type') == 'video'
+                                 and len(timeline['tracks'][0].get('segments', [])) == 1
+                                 and len(timeline.get('materials', {}).get('drafts', [])) == 1
+                                 and timeline.get('canvas_config', {}).get('width') == 0
+                                 and timeline.get('canvas_config', {}).get('height') == 0)
+        j.require(zero_duration_wrapper or abs(end - timeline.get('duration', 0)) <= 1,
+                  'Compound timeline duration does not match its clips')
         nodes = timeline.get('materials', {}).get('drafts', [])
         videos = {v['id']: v for v in timeline.get('materials', {}).get('videos', [])}
         all_segments = [s for t in timeline.get('tracks', []) for s in t.get('segments', [])]
@@ -106,7 +122,7 @@ def paths(node, target):
         raw = node.get(key)
         j.require(isinstance(raw, str) and raw, 'Compound sidecar path is missing: ' + key)
         path = j.native_media_path(raw, target)
-        expected = target / 'subdraft' / child_id / filename
+        expected = (target / 'subdraft' / child_id / filename).resolve()
         j.require(path == expected, 'Compound sidecar must be in its own draft-local directory')
         result[key] = path
     return result
@@ -119,7 +135,8 @@ def check_sidecars(root, target, folder, preserved):
         if owner is None:
             continue
         resolved = paths(owner, target)
-        physical = {key: folder / path.relative_to(target) for key, path in resolved.items()}
+        physical = {key: folder / path.relative_to(Path(target).resolve())
+                    for key, path in resolved.items()}
         for path in physical.values():
             j.require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(folder.resolve()),
                       'Missing, symlinked or escaping compound sidecar')
@@ -249,15 +266,16 @@ def all_segments(root):
                 yield timeline, track, segment
 
 
-def wrap_all(timeline, name, target):
+def wrap_all(timeline, name, target, blueprint=None, runtime_profile=None):
     """Wrap every track, without flattening or changing any child clip ID."""
     j.require(isinstance(name, str) and name.strip(), 'Compound name must be nonempty')
     j.require(timeline.get('duration', 0) > 0 and timeline.get('tracks'), 'Cannot wrap an empty timeline')
     # Do not implicitly reinterpret root-level grouping or external timeline relationships.
     for key in ('relationships', 'group_container', 'keyframe_graph_list', 'time_marks'):
         j.require(not timeline.get(key), 'Compound creation requires dedicated handling for ' + key)
-    proto = j.read_json(BLUEPRINT)
-    j.require(proto['schema'] == 'jy14-native-compound-blueprint/v1' and proto['runtime_profile'] == PROFILE,
+    proto = blueprint if blueprint is not None else j.read_json(BLUEPRINT)
+    expected_profile = PROFILE if runtime_profile is None else runtime_profile
+    j.require(proto['schema'] == 'jy14-native-compound-blueprint/v1' and proto['runtime_profile'] == expected_profile,
               'Unsupported compound blueprint')
     child_id = j.identifier()
     material_id = j.identifier()
@@ -293,14 +311,16 @@ def wrap_all(timeline, name, target):
             'internal_tracks': len(child['tracks']), 'duration_us': child['duration']}
 
 
-def write_sidecars(root, target, folder, source, write_owned, rebase):
-    proto = j.read_json(BLUEPRINT)
+def write_sidecars(root, target, folder, source, write_owned, rebase,
+                   blueprint=None, sidecar_canvas_from_child=True, native_sidecar_paths=False):
+    proto = blueprint if blueprint is not None else j.read_json(BLUEPRINT)
     written = []
     for owner, child in graph(root):
         if owner is None:
             continue
         resolved = paths(owner, target)
-        physical = {key: folder / path.relative_to(target) for key, path in resolved.items()}
+        physical = {key: folder / path.relative_to(Path(target).resolve())
+                    for key, path in resolved.items()}
         content = physical['draft_file_path']
         if content.exists():
             sidecar = rebase(j.read_json(content), source, target)
@@ -335,8 +355,10 @@ def write_sidecars(root, target, folder, source, write_owned, rebase):
         j.require(len(wrapped) == 1 and wrapped[0]['id'] == owner['id'], 'Unexpected compound library wrapper')
         wrapped[0]['draft'] = deepcopy(child)
         for key, filename in SIDECARS.items():
-            wrapped[0][key] = SUBDRAFT_TOKEN + filename
-        sidecar['canvas_config'] = deepcopy(child['canvas_config'])
+            wrapped[0][key] = (str(target / 'subdraft' / child['id'] / filename)
+                               if native_sidecar_paths else SUBDRAFT_TOKEN + filename)
+        if sidecar_canvas_from_child:
+            sidecar['canvas_config'] = deepcopy(child['canvas_config'])
         sidecar['fps'] = child.get('fps', root.get('fps', 30))
         sidecar['materials']['videos'][0].update(duration=child['duration'], material_name=child['name'],
                                                width=child['canvas_config']['width'], height=child['canvas_config']['height'])

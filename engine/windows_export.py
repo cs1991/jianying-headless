@@ -1,4 +1,4 @@
-"""Render a verified Windows snapshot to MP4 without native Jianying access."""
+"""Render a verified Windows snapshot or native-build render to MP4."""
 from __future__ import annotations
 
 import argparse
@@ -38,7 +38,7 @@ def write(path, value):
 
 def verified_font(path, job):
     source = portable.regular_file(path, 'Font')
-    require(source.suffix.lower() in {'.ttf', '.otf', '.ttc'}, 'Font must be TTF, OTF or TTC')
+    require(source.suffix.lower() in {'.ttf', '.otf', '.ttc', '.otc'}, 'Font must be TTF, OTF, TTC or OTC')
     before = source.stat()
     require(12 <= before.st_size <= 100 * 1024 * 1024, 'Font size is invalid')
     fingerprint = digest(source)
@@ -77,6 +77,27 @@ def stage_timeline(timeline, build, record, job):
                     and digest(destination) == expected['sha256'], 'Staged media digest changed')
             material['path'] = destination.relative_to(job).as_posix()
             copied[name] = expected['sha256']
+    for material in result.get('materials', {}).get('texts', []):
+        raw = material.get('font_path')
+        if not raw:
+            continue
+        relative = Path(raw)
+        name = relative.as_posix()
+        require(not relative.is_absolute() and '..' not in relative.parts
+                and relative.parts and relative.parts[0] == 'Fonts'
+                and name in record['files'], 'Unregistered font dependency')
+        source = render / relative
+        require(source.is_file() and not source.is_symlink()
+                and source.resolve().is_relative_to(render), 'Unsafe font dependency')
+        expected = record['files'][name]
+        require(digest(source) == expected['sha256'] == material.get('font_sha256'),
+                'Font dependency digest changed')
+        destination = staged / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        require(digest(destination) == expected['sha256'], 'Staged font digest changed')
+        material['font_path'] = str(destination)
+        copied[name] = expected['sha256']
     return result, copied
 
 
@@ -91,7 +112,8 @@ def probe(executable, output, job, expected, timeout):
     result = subprocess.run(
         [str(executable), '-v', 'error', '-count_frames', '-show_streams', '-show_format',
          '-of', 'json', str(output)], cwd=job, capture_output=True, text=True,
-        encoding='utf-8', errors='replace', timeout=timeout)
+        encoding='utf-8', errors='replace', timeout=timeout,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     (job / 'ffprobe.stdout.log').write_bytes(result.stdout.encode('utf-8'))
     (job / 'ffprobe.stderr.log').write_bytes(result.stderr.encode('utf-8'))
     require(result.returncode == 0, 'ffprobe failed: ' + result.stderr.strip())
@@ -143,6 +165,12 @@ def safe_command(command, job):
 
 
 def run(build, out, ffmpeg=None, ffprobe=None, font=None, crf=18, preset='medium', timeout=600):
+    build = Path(build).resolve(strict=True)
+    source_record = portable.read_json(build / 'build.json')
+    if source_record.get('schema') == 'jy14-windows-native-draft/v1':
+        import windows_native_draft
+        _, source_record, _ = windows_native_draft.verify_build(build)
+        build = (build / source_record['render_build']).resolve(strict=True)
     build, record, original = portable.verify_build(build)
     out = portable.new_work_directory(out)
     out.mkdir(parents=True)
@@ -159,7 +187,12 @@ def run(build, out, ffmpeg=None, ffprobe=None, font=None, crf=18, preset='medium
         timeline, copied = stage_timeline(original, build, record, out)
         font_record = None
         has_text = any(track.get('type') == 'text' for track in timeline.get('tracks', []))
-        if has_text:
+        materials = {item['id']: item for item in timeline.get('materials', {}).get('texts', [])}
+        needs_fallback_font = any(
+            not materials.get(segment.get('material_id'), {}).get('font_path')
+            for track in timeline.get('tracks', []) if track.get('type') == 'text'
+            for segment in track.get('segments', []))
+        if has_text and needs_fallback_font:
             require(font is not None, 'Text rendering requires --font')
             font, font_record = verified_font(font, out)
         inputs, graph, video, audio, warnings = ffmpeg_graph.build(timeline, out, font)
@@ -169,11 +202,11 @@ def run(build, out, ffmpeg=None, ffprobe=None, font=None, crf=18, preset='medium
             if item['still']:
                 command += ['-loop', '1']
             command += ['-i', item['path']]
-        command += ['-filter_complex_script', 'filter_complex.txt', '-map', video]
+        command += ['-/filter_complex', 'filter_complex.txt', '-map', video]
         if audio:
             command += ['-map', audio]
         command += ['-c:v', 'libx264', '-preset', preset, '-crf', str(crf),
-                    '-pix_fmt', 'yuv420p', '-r', str(timeline['fps'])]
+                    '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-r', str(timeline['fps'])]
         if audio:
             command += ['-c:a', 'aac', '-b:a', '192k']
         command += ['-t', ffmpeg_graph.sec(timeline['duration']), '-movflags', '+faststart',

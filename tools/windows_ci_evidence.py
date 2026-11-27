@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'engine'))
@@ -29,11 +30,10 @@ def mean_volume(path):
 
 def main():
     work = ROOT / 'work'
-    input_dir = work / 'windows-ci-input'
-    build = work / 'windows-ci-build'
-    export = work / 'windows-ci-export'
-    if any(path.exists() for path in (input_dir, build, export)):
-        raise SystemExit('Windows CI evidence paths must not already exist')
+    job = 'windows-ci-' + uuid.uuid4().hex[:10]
+    input_dir = work / (job + '-input')
+    build = work / (job + '-build')
+    export = work / (job + '-export')
     input_dir.mkdir(parents=True)
     source = ROOT / 'docs/media/hypit-original-preview.mp4'
     if not source.is_file():
@@ -53,13 +53,15 @@ def main():
                     'source_start_us': 0, 'source_duration_us': 2_000_000,
                     'speed': 1, 'volume': .5}]},
                 {'type': 'text', 'name': 'caption one', 'segments': [{
-                    'text': 'Windows 中文验收', 'start_us': 100_000, 'duration_us': 1_000_000}]},
+                    'text': 'Windows 中文验收', 'start_us': 100_000, 'duration_us': 1_000_000,
+                    'font_path': str(font.resolve())}]},
                 {'type': 'text', 'name': 'caption two', 'segments': [{
-                    'text': '重叠字幕与空格路径', 'start_us': 700_000, 'duration_us': 1_000_000}]}
+                    'text': '重叠字幕与空格路径', 'start_us': 700_000, 'duration_us': 1_000_000,
+                    'font_path': str(font.resolve())}]}
             ]}
     plan_path = input_dir / 'plan.json'
     plan_path.write_bytes(windows_portable.packed(plan))
-    entry = ROOT / 'skills/yichen-jianying-edit/scripts/headless_draft.py'
+    entry = ROOT / 'skills/juxing-jianying-edit/scripts/headless_draft.py'
     environment = dict(os.environ, JIANYING_HEADLESS_ROOT=str(ROOT))
     commands = [
         [sys.executable, str(entry), 'build', '--plan', str(plan_path), '--out', str(build)],
@@ -82,8 +84,13 @@ def main():
             'requested_volume': .5, 'expected_gain_db': round(expected_gain_db, 3),
             'measured_gain_db': round(measured_gain_db, 3), 'tolerance_db': 1.0}
     windows_portable.write_new(export / 'audio-gain.json', gain)
+    font_hashes = sorted({fingerprint for path, fingerprint in result['staged_resources'].items()
+                          if path.startswith('Fonts/')})
+    if not font_hashes:
+        raise SystemExit('Per-segment Windows font dependency was not staged')
     print(json.dumps({'status': result['status'], 'output_sha256': result['output_sha256'],
-                      'font_sha256': result['font']['sha256'],
+                      'font_sha256': font_hashes,
+                      'evidence_directory': str(export),
                       'full_decode_passed': result['full_decode_passed'],
                       'audio_gain': gain}, ensure_ascii=False))
 

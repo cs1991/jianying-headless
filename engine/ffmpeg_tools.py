@@ -24,7 +24,8 @@ def resolve_tool(name, explicit=None, env_name=None):
 
 def version(executable):
     result = subprocess.run([str(executable), '-version'], capture_output=True,
-                            text=True, encoding='utf-8', errors='replace', timeout=30)
+                            text=True, encoding='utf-8', errors='replace', timeout=30,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if result.returncode:
         raise RuntimeError(f'Unable to read {Path(executable).name} version: {result.stderr.strip()}')
     return result.stdout.splitlines()[0].strip() if result.stdout else ''
@@ -35,7 +36,8 @@ def run(executable, args, stdout_path, stderr_path, timeout, cwd=None):
     with Path(stdout_path).open('xb') as stdout, Path(stderr_path).open('xb') as stderr:
         try:
             result = subprocess.run(command, stdout=stdout, stderr=stderr, cwd=cwd,
-                                    timeout=timeout, check=False)
+                                    timeout=timeout, check=False,
+                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         except subprocess.TimeoutExpired as error:
             raise TimeoutError('FFmpeg process timed out; partial output and logs retained') from error
     return command, result.returncode

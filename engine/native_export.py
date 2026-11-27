@@ -22,6 +22,7 @@ import native_fonts as fonts
 import native_motion as motion
 import native_resources as resources
 import native_compound as compound
+import bundle_runtime
 from runtime_profiles import EXPORT_PROFILES, validate_export_profiles, validate_timeline_schema
 
 HERE = Path(__file__).resolve().parent
@@ -541,17 +542,23 @@ def run(build, out, bitrate=4_000_000, timeout=600):
         j.write(job / 'export.sb', sandbox_profile(job))
         helper = job / 'native-export-helper'
         frameworks = j.nd.APP / 'Contents/Frameworks'
-        command = ['/usr/bin/xcrun', 'clang++', '-std=c++17', '-arch', 'arm64', '-O2',
-                   '-Wno-deprecated-declarations', str(HERE / 'native_export.cpp'),
-                   '-L' + str(frameworks), '-lvideoeditor', '-Wl,-rpath,' + str(frameworks), '-o', str(helper)]
-        compiler_tmp = job / 'compiler-tmp'
-        compiler_tmp.mkdir(mode=0o700)
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'LC_ALL': 'C',
-               'TMPDIR': str(compiler_tmp) + '/',
-               'CLANG_MODULE_CACHE_PATH': str(compiler_tmp / 'modules')}
-        compile_result = subprocess.run(command, capture_output=True, timeout=120, env=env)
-        j.write(job / 'compiler.stderr.log', compile_result.stderr)
-        j.require(compile_result.returncode == 0, 'Native export helper compilation failed')
+        packaged_helper = bundle_runtime.artifact(
+            j.nd.PROJECT_ROOT, 'native_export', 'macos', 'arm64',
+            runtime['runtime_profile'], runtime['libvideoeditor_sha256'])
+        if packaged_helper is not None:
+            shutil.copyfile(packaged_helper, helper)
+        else:
+            command = ['/usr/bin/xcrun', 'clang++', '-std=c++17', '-arch', 'arm64', '-O2',
+                       '-Wno-deprecated-declarations', str(HERE / 'native_export.cpp'),
+                       '-L' + str(frameworks), '-lvideoeditor', '-Wl,-rpath,' + str(frameworks), '-o', str(helper)]
+            compiler_tmp = job / 'compiler-tmp'
+            compiler_tmp.mkdir(mode=0o700)
+            env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'LC_ALL': 'C',
+                   'TMPDIR': str(compiler_tmp) + '/',
+                   'CLANG_MODULE_CACHE_PATH': str(compiler_tmp / 'modules')}
+            compile_result = subprocess.run(command, capture_output=True, timeout=120, env=env)
+            j.write(job / 'compiler.stderr.log', compile_result.stderr)
+            j.require(compile_result.returncode == 0, 'Native export helper compilation failed')
         os.chmod(helper, 0o700)
         evidence['helper_sha256'] = j.nd.digest(helper)
         evidence['adapter_source_sha256'] = j.nd.digest(HERE / 'native_export.cpp')

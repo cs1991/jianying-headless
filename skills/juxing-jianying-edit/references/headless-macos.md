@@ -2,7 +2,7 @@
 
 ## 入口与验证边界
 
-- 入口：本 Skill 的 `scripts/headless_draft.py`。代码位于单独检出的 Jianying Headless 项目 `engine/`；独立安装 Skill 时设置 `JIANYING_HEADLESS_ROOT`，入口核验代码与蓝图 SHA-256。
+- 入口：本 Skill 的 `scripts/headless_draft.py`。独立发布包包含所需 Python 后端与本机 profile 的预编译 C++ helper；客户安装时不需另外检出项目或设置 `JIANYING_HEADLESS_ROOT`。入口固定校验 Python 模块、蓝图和运行时二进制清单。
 - 应用：`/Applications/VideoFusion-macOS.app`；目标根为当前用户 `Movies/JianyingPro/User Data/Projects/com.lveditor.draft`。
 - 精确 runtime profile：11.5.0 为主版本，11.4.2 为兼容版本；11.6.0（build 13281）支持新建、编辑副本和本地字体、不含原生导出与复合片段，保存格式 `189.0.0` 只在该配置下接受；11.4.0 仅保留历史草稿配置。11.6.0 保存会省略默认的 `fps: 30`、片段 `speed: 1` 和片段 `volume: 1`，会重建照片片段的空伴随节点（185 来源还会新增一个 loudness），并重算 UI 自建曲线的平均速度；这些都已按 2026-10-20 实测逐条登记在回读判定里，其他差异仍严格拒绝。各自固定 version、build、bundle ID 与 libvideoeditor hash；写 live 前核验完整深度签名及 Team ID。未列入的版本会拒绝，不改旧组件的常量。
 - 历史本机验收包含 11.4.0 / 11.4.2 的 6 秒、6 轨草稿：视频切片、混合速度、画中画、字幕、标题、WAV BGM 和 MP3 音效。原生打开、播放、保存、退出和冷重开均有分项记录；私人工作目录及原始证据不随源码分发，见下方验证说明。

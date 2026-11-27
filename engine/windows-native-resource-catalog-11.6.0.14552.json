@@ -1,0 +1,169 @@
+{
+  "schema": "jy14-windows-native-resource-catalog/v1",
+  "runtime_profile": "jy14-headless-windows-11.6.0.14552",
+  "resources": {
+    "effect/摇摆": {
+      "source": "Cache/effect/7399494582603468066/bb8e9483313416d32bea215d57855490",
+      "tree_sha256": "f2abd864eabc2bed96d21f77330f0ef2212041ffd8853f94fea5097cc667b0eb",
+      "files": {
+        "amazingfeature/content.json": {"sha256": "e35de3b7199ae937f05a7b8623b2d94486ff2770f7ccf554359f92fef057f52d", "size": 341},
+        "amazingfeature/lua/SeekModeScript.lua": {"sha256": "fdc125a18ff948bcd2be3131ad91b303b8673045f9a00ca0846fdc4392a53487", "size": 4482},
+        "amazingfeature/main.scene": {"sha256": "2f0bd814d74520736b8f242b00d2b75f3ca37865f46587f462ab2f93b63f17bc", "size": 1722},
+        "amazingfeature/material/entity.material": {"sha256": "6df84461ae5c086399cb5d83f85fbef57cf16c873dd97c4625e67890a0297e5a", "size": 882},
+        "amazingfeature/mesh/quad.mesh": {"sha256": "8da03b04f54cdf8c6b5c0b18590eb0685304d9717d19ae7e5fa6b2647d3e69eb", "size": 721},
+        "amazingfeature/rt/outputTex.rt": {"sha256": "2b7f7d8439314542912836a56af8f54265627fc9e6fd673d308f6afe3282c066", "size": 380},
+        "amazingfeature/scene.config": {"sha256": "7eccb03dbd83719a77466ff4d33a9a2bd38218f9513d50c2cc804e91ca000e21", "size": 331},
+        "amazingfeature/sticker.config": {"sha256": "221140febb85ca2cef1fc1edab1b07f3301213ea5a0b8531a1fe2201e632445c", "size": 395},
+        "amazingfeature/xshader/entity.xshader": {"sha256": "0f3d10ae8e3d7c79506ef6b19ebb07bdb679807029b10ee834581864b6094c40", "size": 1163},
+        "amazingfeature/xshader/fshader.frag": {"sha256": "21f6bb4f7f0e4ec489318500268a99c5167eed6d66e25c9d85c106047254b1c5", "size": 1981},
+        "amazingfeature/xshader/vshader.vert": {"sha256": "59c18ffd16a485230184f5712da863e2c9cb90e3cd79ab3471b322dd439085e6", "size": 353},
+        "config.json": {"sha256": "6158afbce1191af5e103ac6ed675f3f0d676e0015a2bb5441e9aa89b70c3c968", "size": 261},
+        "extra.json": {"sha256": "a7664be398d2c43e33fe21efa08b3b861cd57a93fe87e0b8529895b16e1413c4", "size": 400}
+      },
+      "parameters": {
+        "speed": {"field": "effects_adjust_speed", "default": 0.5},
+        "range": {"field": "effects_adjust_range", "default": 0.5}
+      },
+      "material": {
+        "effect_id": "7399494582603468066",
+        "resource_id": "7399494582603468066",
+        "name": "摇摆",
+        "type": "video_effect",
+        "value": 1.0,
+        "category_id": "39654",
+        "category_name": "热门",
+        "apply_target_type": 2,
+        "source_platform": 1,
+        "adjust_params": [
+          {"name": "effects_adjust_speed", "value": 0.5, "default_value": 0.5},
+          {"name": "effects_adjust_range", "value": 0.5, "default_value": 0.5}
+        ],
+        "request_id": "202611050754330AF53DE2EE8AFAADE586"
+      },
+      "track_template": {"type": "effect", "is_default_name": true},
+      "segment_template": {
+        "render_timerange": {},
+        "render_index": 11000,
+        "enable_lut": false,
+        "enable_adjust": false,
+        "enable_hsl": false,
+        "responsive_layout": {},
+        "enable_adjust_mask": false,
+        "source": "segmentsourcenormal"
+      },
+      "capture": {
+        "application_version": "11.6.0.14552",
+        "fixture": "Windows Effects Capture Fixture 20261105",
+        "ui_saved_and_cold_closed": true
+      }
+    },
+    "filter/超清自然": {
+      "source": "Cache/artistEffect/7669119365761010980/2d8b11230ccba0135cf97f6e38244ecf",
+      "tree_sha256": "b104757ac2c3343d453b5d68edaa783a89d9ee035806165100ba21ebce6488bb",
+      "files": {
+        "algorithmConfig.json": {"sha256": "c3bd0ae183c6c974457c7587f72d73779f7cc8e1f8e067cd7534793bbb301ebb", "size": 386},
+        "AmazingFeature/algorithmConfig.json": {"sha256": "e89342c91983d9ab7f4521e2e08ba24c426d5dda829566e5b8d08bb1953c801e", "size": 376},
+        "AmazingFeature/content.json": {"sha256": "0ce9d0381796bac418f803cee5f68f34a47fb7b060cd7a7fd66a4918657fdb66", "size": 124},
+        "AmazingFeature/js-meta.json": {"sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "size": 2},
+        "AmazingFeature/lua/SeekModeScript.lua": {"sha256": "883995a78ae90e7ab5a8d6636a2240128d3d0e15f784987623a5adfb72220234", "size": 1011},
+        "AmazingFeature/lua-meta.json": {"sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", "size": 2},
+        "AmazingFeature/LuaRTTI.MarkGen.lua": {"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "size": 0},
+        "AmazingFeature/main.scene": {"sha256": "38668db507b4c6cccc48741475dd665aafe42d7bb30f6cf7138fbc210d494305", "size": 2078},
+        "AmazingFeature/material/Filter.material": {"sha256": "a9a492cb74baae5c20e2f78d9f5eab0ea350bae875607c1136320239adcc7202", "size": 776},
+        "AmazingFeature/mesh/Quad.mesh": {"sha256": "b3c2b694f1767e420ff9d239e3e9d50ff3cca89c6f95804c6e9508c33517f948", "size": 1238},
+        "AmazingFeature/rt/outputTex.rt": {"sha256": "ae838294a54669fadd2ef1090283a26515c3b1096a146db021c14c954ad4204c", "size": 567},
+        "AmazingFeature/shaders/Filter-0-eb2e/gles2/bd6d.frag": {"sha256": "280c358849aa6864b22317c983dbf8616d64e461badc842036fcfbe94695f45c", "size": 601},
+        "AmazingFeature/shaders/Filter-0-eb2e/gles2/bd6d.vert": {"sha256": "c2ba530bdb1c302767f708331f366684008018b80b25e9ceb9fafa22412e6966", "size": 241},
+        "AmazingFeature/shaders/Filter-0-eb2e/metal/bd6d.frag": {"sha256": "33f8530461691ca7621315227558f9211769b1781cc1706be349d7209c978bb2", "size": 861},
+        "AmazingFeature/shaders/Filter-0-eb2e/metal/bd6d.vert": {"sha256": "fbb401c0f10792e7ff32ff4e65873156b9d1dcc937f32e800c65541e6dd87965", "size": 550},
+        "AmazingFeature/sticker.config": {"sha256": "c23e69cc7a62fe1d6c5c5a79186bc562104d94aa5c4830691454a314060dcc18", "size": 259},
+        "AmazingFeature/texture/filter.cube.texture": {"sha256": "717bb9bb0b9fe66be75bc5198be562c0ecb7eb06cf71fe3633df79b7098e4ce1", "size": 722},
+        "AmazingFeature/texture/filter.cube.vf": {"sha256": "9c95313455c9457a40088ad22016f0a0645b6366ff92801a24403fd2096c2a0b", "size": 393226},
+        "AmazingFeature/xshader/Filter.xshader": {"sha256": "c7743e933b3d302d167c5438a5d9cbad0f3b9f5ccc9d3cdb9ab8d87f24e3cdd6", "size": 1756},
+        "config.json": {"sha256": "f85986834ef85792100a000dfa8b3a8cd66f390fc472bf9183670fa95db6de3e", "size": 283},
+        "extra.json": {"sha256": "2d9a046e50818cb3bb9d320d4fc2dbce125cc5e35e661356034cbba4f88f6ec6", "size": 167}
+      },
+      "material": {
+        "effect_id": "7669119365761010980",
+        "resource_id": "7669119365761010980",
+        "third_resource_id": "0",
+        "name": "超清自然",
+        "type": "filter",
+        "sub_type": "none",
+        "value": 1.0,
+        "category_id": "5914107",
+        "category_name": "🍂秋日",
+        "source_platform": 1,
+        "request_id": "20261105121924EE4D5797D0D9C1E374A2",
+        "color_match_info": {},
+        "multi_language_current": "",
+        "beauty_face_auto_retouch_info": {}
+      },
+      "track_template": {"type": "filter", "is_default_name": true},
+      "segment_template": {
+        "render_timerange": {},
+        "render_index": 10000,
+        "enable_lut": false,
+        "enable_adjust": false,
+        "enable_hsl": false,
+        "responsive_layout": {},
+        "enable_adjust_mask": false,
+        "source": "segmentsourcenormal"
+      },
+      "capture": {
+        "application_version": "11.6.0.14552",
+        "fixture": "Windows UI Native Filter Text Capture 20261105",
+        "ui_saved": true,
+        "ui_cold_reopen_verified": true,
+        "filter_level": 1.0
+      }
+    },
+    "text-effect/综艺-裂缝花字": {
+      "source": "Cache/artistEffect/7127838730483748132/1382f710eba23ce5baa7ca98741f4581",
+      "tree_sha256": "11a20557de9403b9430fd7b8deeb9e01f990cee75fa8bd847d2ee6e890d1889b",
+      "files": {
+        "config.json": {"sha256": "68bb90414ef5dfe9e1542ce3d9930147b7d8c6647aa7b292f24131b57ed87959", "size": 109},
+        "content.json": {"sha256": "5b5997645a9d252924f851c4281217778849a6e1803b7b43ed2b41dd2d0105cd", "size": 305},
+        "effect.prefab": {"sha256": "62d95128e1bda134c2964d18576b16a3a1e41083096df4ad8ccaed03eb20fc99", "size": 3149},
+        "image/5-2.png": {"sha256": "33080837aba04ceff1fbe71399149b22d33b6b7a07776d5f6516d7e5764b3247", "size": 25232},
+        "image/5-2.png.meta": {"sha256": "e27fbb3dca26f18a0f40686e5b983a28a047eace9189f06747b69a8dde1321f6", "size": 262},
+        "main.scene": {"sha256": "85f2f06d16047262e2b1d2b6218bf31bcb16b04886eaf3d1cdaca032a74ea4c8", "size": 4060},
+        "material/effect.material": {"sha256": "51a8e0701baed6b645a4f186b7076e2b6ef2509b70623431f1dfa95150156d74", "size": 440},
+        "material/shadow.material": {"sha256": "7f798d1a087905eae1c8e329b5cf5e987f4adbacf6f8982b73880680ae9651c4", "size": 493},
+        "rt/outputTex.rt": {"sha256": "3f131e3b34778efafc14877700692f87d37295add48559eb37c4ff5ee8091848", "size": 417},
+        "sticker.config": {"sha256": "ea58354941a595cda6d5d99a1c4ef9889adf1e7d75b204c45d24249466ae1ca3", "size": 374},
+        "texture/lieheng.png": {"sha256": "2f7b3aa4745e89ddc99e58f3b3312d060873bb6429c08513d32c06ea437239c5", "size": 17914},
+        "texture/lieheng.png.meta": {"sha256": "e27fbb3dca26f18a0f40686e5b983a28a047eace9189f06747b69a8dde1321f6", "size": 262},
+        "xshader/depth.frag": {"sha256": "a84083f0025dbc9f2ecaeb54b2ff3f1d7a486171301eb985444a17c8d0d9722c", "size": 200},
+        "xshader/effect.frag": {"sha256": "ff3f2134c0cdfd068a9f1fa77cc2ac3d17114cc2126a69bba634bc0a52b3a5a1", "size": 12838},
+        "xshader/effect.vert": {"sha256": "d1435a7c421fbbc0b4079021fcd47b92f100f0c7d21d0e4609ef58856e3ce87c", "size": 956},
+        "xshader/effect.xshader": {"sha256": "a7c39195abcf461e60af5a1f48180bc5df510cc50a4d7fe99193128c9a55fe11", "size": 2846},
+        "xshader/shadow.xshader": {"sha256": "f178f0c5e40a92707513adfbe4e00ee52f55d9d3de6269af0417245d8fe71610", "size": 2846}
+      },
+      "material": {
+        "effect_id": "7127838730483748132",
+        "resource_id": "7127838730483748132",
+        "third_resource_id": "7063388093880996383",
+        "name": "综艺-裂缝花字",
+        "type": "text_effect",
+        "sub_type": "none",
+        "value": 1.0,
+        "category_id": "panel-text-flower",
+        "category_name": "全部",
+        "source_platform": 1,
+        "request_id": "2026110512225558012159A2D658FB6790",
+        "color_match_info": {},
+        "multi_language_current": "",
+        "beauty_face_auto_retouch_info": {}
+      },
+      "capture": {
+        "application_version": "11.6.0.14552",
+        "fixture": "Windows UI Native Filter Text Capture 20261105",
+        "ui_saved": true,
+        "ui_cold_reopen_verified": true,
+        "panel": "花字",
+        "preview_visible_after_cold_reopen": true
+      }
+    }
+  }
+}

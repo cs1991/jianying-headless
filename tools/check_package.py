@@ -12,6 +12,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL_DIRS = {'.git', 'work', '__pycache__', '.pytest_cache', '.venv'}
+LOCAL_FILES = {'WindowsSessionProbe.obj', 'WindowsNativeExportProbe.obj'}
 LOCAL_CODEC = 'bridge/jy14_codec_hardened_11_4'
 SUFFIXES = {'.py', '.cpp', '.h', '.json', '.md', '.yaml', '.txt'}
 SPECIAL = {'.gitignore', '.gitattributes', 'NOTICE', 'LICENSE'}
@@ -24,6 +25,10 @@ PUBLIC_MEDIA = {
     'docs/media/hypit-original-preview.mp4': ('0ac79c184ce093a71e73e4ad72f49e44bdf01134154834c983fd52d656095b83', 4421052),
     'docs/media/jianying-import-preview.mp4': ('ccaf385b0683b9e6b155e3c3422c3e3b2d27a8bb82b2f196344f2baa64e586cc', 4223556),
 }
+PACKAGED_AUDIO = {
+    'assets/sfx/啵1.wav': ('66a85ac8a7670769f931b27b37d83d8aaf1a548e43bf7c775b772e55de0ad449', 5376),
+}
+MEDIA_ASSETS = {**PUBLIC_MEDIA, **PACKAGED_AUDIO}
 PATTERNS = {
     'personal-home-path': re.compile(r'/(?:Users|home)/[A-Za-z0-9_.-]+/'),
     'private-key': re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),
@@ -50,6 +55,15 @@ def verify_public_media(path, relative):
     return expected_hash
 
 
+def verify_packaged_audio(path, relative):
+    require(relative in PACKAGED_AUDIO, 'Unreviewed packaged audio: ' + relative)
+    expected_hash, expected_size = PACKAGED_AUDIO[relative]
+    require(path.is_file() and not path.is_symlink(), 'Nonregular packaged audio: ' + relative)
+    require(path.stat().st_size == expected_size and digest(path) == expected_hash,
+            'Packaged audio bytes differ: ' + relative)
+    return expected_hash
+
+
 def literal(path, name):
     for node in ast.parse(path.read_text(encoding='utf-8')).body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
@@ -58,6 +72,19 @@ def literal(path, name):
 
 
 def source_files():
+    bundled_binary_paths = set()
+    bundle_manifest = ROOT / 'runtime-binaries.json'
+    if bundle_manifest.exists() or bundle_manifest.is_symlink():
+        require(bundle_manifest.is_file() and not bundle_manifest.is_symlink(),
+                'Runtime bundle manifest is not a regular file')
+        bundle = json.loads(bundle_manifest.read_text(encoding='utf-8'))
+        require(bundle.get('schema') == 'juxing-jianying-edit-runtime/v1',
+                'Unsupported runtime bundle manifest')
+        for entry in bundle.get('artifacts', {}).values():
+            relative = entry.get('path')
+            require(isinstance(relative, str) and relative and not Path(relative).is_absolute()
+                    and '..' not in Path(relative).parts, 'Invalid bundled binary path')
+            bundled_binary_paths.add(Path(relative).as_posix())
     files = []
     for folder, directories, names in os.walk(ROOT, followlinks=False):
         for name in directories:
@@ -68,12 +95,15 @@ def source_files():
             relative = path.relative_to(ROOT).as_posix()
             if relative == '.git':  # Git worktrees store metadata in a file.
                 continue
-            if relative == LOCAL_CODEC:
+            if relative in LOCAL_FILES:
+                continue
+            if relative == LOCAL_CODEC and relative not in bundled_binary_paths:
                 continue
             if relative.startswith('.github/'):
                 require(relative in WORKFLOWS, 'Unreviewed GitHub automation: ' + relative)
             require(path.is_file() and not path.is_symlink(), 'Nonregular source: ' + relative)
-            require(path.suffix in SUFFIXES or name in SPECIAL or relative in PUBLIC_MEDIA,
+            require(path.suffix in SUFFIXES or name in SPECIAL or relative in MEDIA_ASSETS
+                    or relative in bundled_binary_paths,
                     'Unexpected source type: ' + relative)
             files.append(path)
     return sorted(files)
@@ -87,6 +117,23 @@ def main():
         if relative in PUBLIC_MEDIA:
             inventory[relative] = verify_public_media(path, relative)
             continue
+        if relative in PACKAGED_AUDIO:
+            inventory[relative] = verify_packaged_audio(path, relative)
+            continue
+        bundle_manifest = ROOT / 'runtime-binaries.json'
+        if bundle_manifest.is_file():
+            bundle = json.loads(bundle_manifest.read_text(encoding='utf-8'))
+            bundled = {entry['path']: entry for entry in bundle.get('artifacts', {}).values()}
+            if relative in bundled:
+                entry = bundled[relative]
+                require(not path.is_symlink() and digest(path) == entry.get('sha256'),
+                        'Bundled binary hash differs: ' + relative)
+                for source_name, expected in entry.get('source_files', {}).items():
+                    source = ROOT / source_name
+                    require(source.is_file() and not source.is_symlink() and digest(source) == expected,
+                            'Bundled binary source hash differs: ' + source_name)
+                inventory[relative] = entry['sha256']
+                continue
         raw = path.read_bytes()
         require(b'\x00' not in raw, 'Binary content in source: ' + relative)
         content = raw.decode('utf-8-sig')
@@ -115,9 +162,22 @@ def main():
                 require((path.parent / target).is_file(), 'Broken relative link in ' + relative + ': ' + target)
         inventory[relative] = hashlib.sha256(raw).hexdigest()
 
-    wrapper = ROOT / 'skills/yichen-jianying-edit/scripts/headless_draft.py'
+    wrapper = ROOT / 'skills/juxing-jianying-edit/scripts/headless_draft.py'
+    if not wrapper.is_file():
+        wrapper = ROOT / 'scripts/headless_draft.py'
+    bundle_manifest = ROOT / 'runtime-binaries.json'
+    pinned_bundle = literal(wrapper, 'BUNDLE_MANIFEST_SHA256')
+    if bundle_manifest.exists():
+        require(bundle_manifest.is_file() and not bundle_manifest.is_symlink()
+                and pinned_bundle == digest(bundle_manifest), 'Runtime bundle manifest pin differs')
+    else:
+        require(pinned_bundle is None, 'Pinned runtime bundle manifest is missing')
     for name, expected in literal(wrapper, 'PINS').items():
+        require(expected != 'pending', 'Unreviewed Skill pin: ' + name)
         require(digest(ROOT / 'engine' / name) == expected, 'Skill pin differs: ' + name)
+    for name, expected in literal(wrapper, 'PROJECT_PINS').items():
+        require(expected != 'pending', 'Unreviewed project pin: ' + name)
+        require(digest(ROOT / name) == expected, 'Project source pin differs: ' + name)
     runtime = ROOT / 'engine/headless_runtime.py'
     manifest_path = ROOT / 'bridge/SOURCE_MANIFEST.json'
     require(digest(manifest_path) == literal(runtime, 'IO_MANIFEST_SHA'), 'IO manifest pin differs')
@@ -134,11 +194,15 @@ def main():
     if (ROOT / '.git').is_dir():
         tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True).stdout
         names = {name.decode() for name in tracked.split(b'\x00') if name}
+        deleted = subprocess.run(['git', 'ls-files', '--deleted', '-z'], cwd=ROOT,
+                                  check=True, capture_output=True).stdout
+        names -= {name.decode() for name in deleted.split(b'\x00') if name}
         require(names <= set(inventory), 'Git includes a file outside the checked source inventory')
     fingerprint = hashlib.sha256(json.dumps(inventory, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     print(json.dumps({'status': 'source-checks-passed', 'files': len(files), 'inventory_sha256': fingerprint,
                       'official_binaries_in_source_inventory': False, 'network_called': False,
                       'approved_public_media': len(set(inventory).intersection(PUBLIC_MEDIA)),
+                      'packaged_audio_assets': len(set(inventory).intersection(PACKAGED_AUDIO)),
                       'scope': 'syntax, known privacy patterns, relative links, source pins and tracked-file boundary'}))
 
 

@@ -1,8 +1,10 @@
 # Windows FFmpeg export
 
-Windows uses an isolated FFmpeg renderer. It produces a verified MP4, not a
-Jianying-native editable draft, and never imports the macOS codec, registration,
-account or resource-cache modules.
+Windows has two FFmpeg-backed workflows. The `render-*` commands below create a
+verified render snapshot without Jianying. The regular `build` workflow also
+uses this renderer, then packages the result into a single flattened native
+Jianying clip; see [Windows native drafts](windows-native.md). This document's
+render snapshot is not itself a Jianying draft.
 
 ## Requirements
 
@@ -16,12 +18,12 @@ JIANYING_FFPROBE environment variables second, and PATH last.
 ## Build, verify and export
 
 ~~~powershell
-python skills\yichen-jianying-edit\scripts\headless_draft.py build --plan D:\input\plan.json --out D:\jianying-headless\work\windows-build
-python skills\yichen-jianying-edit\scripts\headless_draft.py verify-build --build D:\jianying-headless\work\windows-build
-python skills\yichen-jianying-edit\scripts\headless_draft.py export --backend windows-ffmpeg --build D:\jianying-headless\work\windows-build --out D:\jianying-headless\work\windows-export --font C:\Windows\Fonts\msyh.ttc
+python skills\juxing-jianying-edit\scripts\headless_draft.py render-build --plan D:\input\plan.json --out D:\jianying-headless\work\windows-render-build
+python skills\juxing-jianying-edit\scripts\headless_draft.py render-verify-build --build D:\jianying-headless\work\windows-render-build
+python skills\juxing-jianying-edit\scripts\headless_draft.py render-export --build D:\jianying-headless\work\windows-render-build --out D:\jianying-headless\work\windows-export --font C:\Windows\Fonts\msyh.ttc
 ~~~
 
-On Windows the Windows backend is the default. The build stores a deterministic
+The `render-build` command stores a deterministic
 render timeline and all media below the render directory; build.json binds the
 plan, timeline and every resource by SHA-256. Absolute timeline media paths,
 parent traversal, symlinks, unknown dependencies and post-build changes are
@@ -32,8 +34,14 @@ The renderer supports ordered video, overlay video, target-time gaps, cuts,
 speed, original audio, separate audio tracks, volume, still inputs and basic
 text. Audio is placed on the absolute target timeline, so silent clips do not
 collapse later audio. Sequential and overlapping text tracks form one connected
-filter chain. Native effects, filters, transitions, keyframes and editable
-Windows Jianying drafts are explicitly unsupported.
+filter chain. Video transforms, linear keyframes, volume/text-position
+keyframes, static and keyframed text rotation, six geometric masks (including
+feathering and rounded rectangle corners), dissolve transitions, and a timed
+`light-shake` effect approximation are also supported. Rotated captions use a
+transparent padded layer and rotate around the caption center; transform curves
+use time relative to each segment. The effect approximation uses crop motion
+and does not reproduce Jianying's native shader. Captured filters, text styles
+and other native resources remain unsupported.
 
 Successful output retains render.mp4, result.json, the filter graph, FFprobe
 evidence and FFmpeg/full-decode logs. The result asserts duration, dimensions,

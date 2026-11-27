@@ -1,0 +1,4 @@
+interface:
+  display_name: "剪映无界面剪辑"
+  short_description: "根据漫剧剧本和素材自动剪辑，构建剪映草稿并导出 MP4"
+  default_prompt: "用 $juxing-jianying-edit 根据剧本和素材自动剪辑漫剧，先检查 Skill 包和剪映环境，交付可继续编辑的原生草稿与 MP4。"

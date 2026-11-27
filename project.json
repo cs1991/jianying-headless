@@ -4,7 +4,7 @@
   "version": "0.2.0-preview",
   "primary_app_version": "11.5.0",
   "compatibility_app_versions": ["11.4.2"],
-  "skill": "skills/yichen-jianying-edit",
+  "skill": "skills/juxing-jianying-edit",
   "native_app": "com.lemon.lvpro",
   "native_app_distributed": false,
   "native_resources_distributed": false,

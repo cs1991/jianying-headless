@@ -20,7 +20,7 @@ else:
 
 WORK = ROOT / 'work/package-tests'
 WORK.mkdir(parents=True, exist_ok=True)
-ENTRY = ROOT / 'skills/yichen-jianying-edit/scripts/headless_draft.py'
+ENTRY = ROOT / 'skills/juxing-jianying-edit/scripts/headless_draft.py'
 
 
 class PackagingTests(unittest.TestCase):
@@ -39,6 +39,75 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('verify-build', result.stdout)
 
+    @unittest.skipUnless(os.name == 'nt', 'Windows command routing')
+    def test_windows_entrypoint_routes_native_and_render_commands(self):
+        for command in (['build', '--help'], ['build', '--backend', 'native-multitrack', '--help'],
+                        ['export', '--help'], ['export', '--backend', 'native', '--help'],
+                        ['export', '--backend', 'windows-ffmpeg', '--help'],
+                        ['inspect', '--help'], ['verify-live', '--help'], ['edit', '--help'],
+                        ['edit', 'inspect', '--help'], ['edit', 'build', '--help'],
+                        ['edit', 'verify-build', '--help'], ['edit', 'verify-live', '--help'],
+                        ['edit', 'publish', '--help'], ['edit', 'resume-publish', '--help'],
+                        ['from-compiled', '--help'], ['cached-sound', '--help'],
+                        ['create', '--help'], ['publish', '--help'], ['resume-publish', '--help'],
+                        ['verify-build', '--help'], ['doctor', '--help'],
+                        ['render-doctor', '--help'], ['render-build', '--help'],
+                        ['render-verify-build', '--help'], ['render-export', '--help'],
+                        ['ui-export', 'plan', '--help'], ['ui-export', 'verify', '--help'],
+                         ['captions', 'discover', '--help'], ['captions', 'doctor', '--help'], ['captions', 'recognize', '--help'],
+                        ['captions', 'add-to-plan', '--help']):
+            with self.subTest(command=command):
+                result = subprocess.run([sys.executable, str(ENTRY), *command],
+                                        cwd=self.folder, capture_output=True,
+                                        text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows export backend routing')
+    def test_windows_export_defaults_to_jianying_and_ffmpeg_is_explicit(self):
+        def help_for(*arguments):
+            return subprocess.run([sys.executable, str(ENTRY), 'export', *arguments, '--help'],
+                                  cwd=self.folder, capture_output=True, text=True, timeout=30)
+
+        native_default = help_for()
+        self.assertEqual(native_default.returncode, 0, native_default.stderr)
+        self.assertIn('native renderer', native_default.stdout)
+
+        explicit_native = help_for('--backend', 'native')
+        self.assertEqual(explicit_native.returncode, 0, explicit_native.stderr)
+        self.assertIn('native renderer', explicit_native.stdout)
+
+        explicit_ffmpeg = help_for('--backend', 'windows-ffmpeg')
+        self.assertEqual(explicit_ffmpeg.returncode, 0, explicit_ffmpeg.stderr)
+        self.assertIn('Render a verified Windows snapshot', explicit_ffmpeg.stdout)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows command routing')
+    def test_windows_feature_documentation_does_not_label_implemented_workflows_unported(self):
+        text = (ROOT / 'skills/juxing-jianying-edit/README.md').read_text(encoding='utf-8')
+        for feature in ('多轨构建', '既有草稿独立副本编辑', '复合片段离线构建与回读',
+                        '剪映 UI 导出计划与结果校验'):
+            self.assertIn(feature, text)
+        self.assertNotIn('多轨原生构建、\n既有草稿编辑、复合片段和剪映原生无界面导出仍待移植', text)
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows command routing')
+    def test_windows_public_commands_are_bound_to_platform_adapters(self):
+        wrapper = ENTRY.read_text(encoding='utf-8')
+        expected = {
+            'windows_native_draft.py': ('doctor', 'build', 'verify-build', 'verify-live',
+                                        'inspect', 'publish', 'resume-publish', 'create'),
+            'windows_edit.py': ('edit',),
+            'windows_export.py': ('export', 'render-export'),
+            'windows_portable.py': ('render-doctor', 'render-build', 'render-verify-build'),
+            'windows_ui_export.py': ('ui-export',),
+        }
+        for backend, commands in expected.items():
+            with self.subTest(backend=backend):
+                self.assertIn("'" + backend + "'", wrapper)
+                for command in commands:
+                    self.assertIn("'" + command + "'", wrapper)
+        native_cli = (ROOT / 'engine/windows_native_draft.py').read_text(encoding='utf-8')
+        self.assertIn("'native-multitrack'", native_cli)
+        self.assertIn("'cached-sound'", wrapper)
+
     def test_standalone_skill_with_configured_checkout_works(self):
         entry = self.folder / 'standalone.py'
         shutil.copyfile(ENTRY, entry)
@@ -48,7 +117,7 @@ class PackagingTests(unittest.TestCase):
     def test_missing_configured_checkout_fails_before_output(self):
         result = self.cli(JIANYING_HEADLESS_ROOT=str(self.folder / 'missing'))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('checkout unavailable', result.stderr)
+        self.assertIn('install the complete platform package', result.stderr)
         self.assertEqual(list(self.folder.iterdir()), [])
 
     def test_relative_checkout_is_rejected(self):

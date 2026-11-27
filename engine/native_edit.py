@@ -155,10 +155,14 @@ def rebase(value, source, target):
     if isinstance(value, list):
         return [rebase(item, source, target) for item in value]
     if isinstance(value, str):
-        if value == str(source):
-            return str(target)
-        if value.startswith(str(source) + '/'):
-            return str(target) + value[len(str(source)):]
+        for source_path, target_path in ((str(source), str(target)),
+                                         (source.as_posix(), target.as_posix())):
+            if value == source_path:
+                return target_path
+            if value.startswith(source_path.rstrip('/\\') + '/'):
+                return target_path.rstrip('/\\') + value[len(source_path.rstrip('/\\')):]
+            if value.startswith(source_path.rstrip('/\\') + '\\'):
+                return target_path.rstrip('/\\') + value[len(source_path.rstrip('/\\')):]
     return value
 
 
@@ -337,7 +341,7 @@ def apply_local_operations(timeline, metadata, operations, target, font_sources=
     return copied_media, applied
 
 
-def apply_operations(timeline, metadata, operations, target):
+def apply_operations(timeline, metadata, operations, target, compound_create=None):
     j.require(isinstance(operations, list) and operations, 'Edit operations are required')
     assets, applied = [], []
     font_sources = {}
@@ -349,8 +353,12 @@ def apply_operations(timeline, metadata, operations, target):
         old_duration = selected.get('duration', 0)
         if local.get('op') == 'create_compound':
             j.require(set(local) == {'op', 'name'}, 'Invalid compound creation fields')
-            j.require(j.nd.doctor()['runtime_profile'] in compound.SUPPORTED_PROFILES, 'Compound creation requires a reviewed runtime profile')
-            event = compound.wrap_all(selected, local['name'], target)
+            if compound_create is None:
+                j.require(j.nd.doctor()['runtime_profile'] in compound.SUPPORTED_PROFILES,
+                          'Compound creation requires a reviewed runtime profile')
+                event = compound.wrap_all(selected, local['name'], target)
+            else:
+                event = compound_create(selected, local['name'], target)
             events, created = [event], []
         else:
             created, events = apply_local_operations(selected, metadata, [local], target, font_sources)
@@ -620,7 +628,8 @@ def normalize_saved_companions(expected, actual, runtime):
 
 # Same-version re-saves observed to restamp device fields: runtime -> (schema, app version).
 SAVED_PROVENANCE = {'jy14-headless-macos-11.5.0': ('187.0.0', '11.5.0'),
-                    'jy14-headless-macos-11.6.0': ('189.0.0', '11.6.0')}
+                    'jy14-headless-macos-11.6.0': ('189.0.0', '11.6.0'),
+                    'jy14-headless-windows-11.6.0.14552': ('189.0.0', '11.6.0')}
 
 
 def normalize_saved_provenance(before, after, runtime):
@@ -647,7 +656,8 @@ def normalize_saved_provenance(before, after, runtime):
 # 11.6 was additionally observed dropping a unit segment volume on video, photo
 # and audio segments. Runtimes outside this table keep the upstream comparison.
 NATIVE_DEFAULT_RUNTIMES = {'jy14-headless-macos-11.5.0': frozenset(),
-                           'jy14-headless-macos-11.6.0': frozenset(('volume',))}
+                           'jy14-headless-macos-11.6.0': frozenset(('volume',)),
+                           'jy14-headless-windows-11.6.0.14552': frozenset(('volume',))}
 
 
 def compare_saved_timeline(expected, actual, runtime_profile, *, frame_tolerance=0, quantized=None):

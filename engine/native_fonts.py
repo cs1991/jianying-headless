@@ -13,6 +13,8 @@ import shutil
 
 import headless_runtime as rt
 
+MAC_BUNDLED_FONT_PREFIX = '/Applications/VideoFusion-macOS.app/Contents/Resources/Font/'
+
 
 def require(value, message):
     if not value:
@@ -31,47 +33,64 @@ def inspect_font(value):
     # Directory aliases such as macOS /tmp are valid; the font itself must be regular.
     require(path.is_absolute() and not path.is_symlink() and path.is_file(),
               'Font source must be an absolute regular file, not a symlink')
-    require(path.suffix.lower() in {'.otf', '.ttf'}, 'Only standalone OTF/TTF fonts are supported')
+    suffix = path.suffix.lower()
+    is_windows_collection = suffix in {'.ttc', '.otc'} and os.name == 'nt'
+    require(suffix in {'.otf', '.ttf'} or is_windows_collection,
+            'Only standalone OTF/TTF fonts are supported; Windows also accepts TTC/OTC collections')
     require(12 <= path.stat().st_size <= 100 * 1024 * 1024, 'Font size is invalid')
     data = path.read_bytes()
     require(12 <= len(data) <= 100 * 1024 * 1024, 'Font size changed while reading')
     signature = data[:4]
-    require(signature in {b'OTTO', b'\x00\x01\x00\x00'}, 'Unsupported sfnt signature or font collection')
+    is_collection = signature == b'ttcf'
+    require(signature in {b'OTTO', b'\x00\x01\x00\x00'}
+            or (is_collection and is_windows_collection),
+            'Unsupported sfnt signature or font collection')
     # Only explicit font assignment needs the optional parser. Existing builds
     # and ordinary copy edits verify their recorded bytes without importing it.
     try:
-        from fontTools.ttLib import TTFont
+        from fontTools.ttLib import TTCollection, TTFont
     except ImportError as exc:
         raise ValueError('Local font assignment requires fontTools; install requirements-fonts.txt '
                          'in this Python environment (see docs/LOCAL-FONTS.md)') from exc
+
+    def inspect_face(font):
+        require(not {'fvar', 'gvar', 'CFF2'} & set(font.keys()), 'Variable fonts need a separate adapter')
+        for tag in ('head', 'hhea', 'maxp', 'hmtx', 'cmap', 'name'):
+            font[tag]
+        if 'CFF ' in font:
+            cff = font['CFF '].cff
+            require(cff.major == 1, 'Only static CFF OTF fonts are supported')
+            require(len(cff.topDictIndex[0].CharStrings) == font['maxp'].numGlyphs,
+                    'Invalid CFF glyph count')
+        else:
+            font['loca']
+            font['glyf']
+        glyphs = font['maxp'].numGlyphs
+        require(glyphs > 0 and len(font.getGlyphOrder()) == glyphs, 'Invalid font glyph count')
+        names = font['name']
+        postscript = names.getDebugName(6)
+        require(postscript, 'Font has no PostScript name')
+        family, style = names.getBestFamilyName() or '', names.getBestSubFamilyName() or ''
+        return postscript, family, style, glyphs
+
     try:
-        # System fonts can carry stale internal checksums/search parameters.
-        # Parse their structures; snapshot integrity is enforced by our SHA-256.
-        with TTFont(BytesIO(data), lazy=False, checkChecksums=0, ignoreDecompileErrors=False) as font:
-            require(not {'fvar', 'gvar', 'CFF2'} & set(font.keys()), 'Variable fonts need a separate adapter')
-            for tag in ('head', 'hhea', 'maxp', 'hmtx', 'cmap', 'name'):
-                font[tag]  # Force decoding; opening the directory alone is not validation.
-            if signature == b'OTTO':
-                cff = font['CFF '].cff
-                require(cff.major == 1, 'Only static CFF OTF fonts are supported')
-                # Decode the CFF outline container/index, leaving execution of
-                # every glyph's drawing program to the native font engine.
-                require(len(cff.topDictIndex[0].CharStrings) == font['maxp'].numGlyphs,
-                        'Invalid CFF glyph count')
-            else:
-                font['loca']
-                font['glyf']  # lazy=False also decodes the TrueType glyph outlines.
-            glyphs = font['maxp'].numGlyphs
-            require(glyphs > 0 and len(font.getGlyphOrder()) == glyphs, 'Invalid font glyph count')
-            names = font['name']
-            postscript = names.getDebugName(6)
-            require(postscript, 'Font has no PostScript name')
-            family, style = names.getBestFamilyName() or '', names.getBestSubFamilyName() or ''
+        if is_collection:
+            with TTCollection(BytesIO(data), lazy=False, shareTables=False) as collection:
+                require(bool(collection.fonts), 'Font collection is empty')
+                postscript, family, style, glyphs = inspect_face(collection.fonts[0])
+        else:
+            # System fonts can carry stale checksums; content hashes provide integrity.
+            with TTFont(BytesIO(data), lazy=False, checkChecksums=0,
+                        ignoreDecompileErrors=False) as font:
+                postscript, family, style, glyphs = inspect_face(font)
     except Exception as exc:
         raise ValueError('Cannot parse local font ' + str(path) + ': ' + (str(exc) or type(exc).__name__)) from exc
-    return {'source': str(path), 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data),
-            'format': 'otf' if signature == b'OTTO' else 'ttf', 'postscript_name': postscript,
-            'family': family, 'style': style, 'glyph_count': glyphs}
+    result = {'source': str(path), 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data),
+              'format': suffix[1:] if is_collection else ('otf' if signature == b'OTTO' else 'ttf'),
+              'postscript_name': postscript, 'family': family, 'style': style, 'glyph_count': glyphs}
+    if is_collection:
+        result['collection_face_index'] = 0
+    return result
 
 
 def content(material):
@@ -93,13 +112,16 @@ def ordinary_font(material, obj, target):
             require(value in (None, '', 0, False, [], {}), 'Licensed font metadata requires a dedicated adapter')
     raw = material.get('font_path')
     require(isinstance(raw, str) and raw, 'Text material font_path is missing')
-    old_path = native_path(raw, target)
+    mac_blueprint_default = os.name == 'nt' and raw.startswith(MAC_BUNDLED_FONT_PREFIX)
+    old_path = None if mac_blueprint_default else native_path(raw, target)
     for style in obj['styles']:
         font = style.get('font')
         require(isinstance(font, dict) and set(font) <= {'id', 'path'} and font.get('id') in ('', None),
                   'Online/mixed font identity cannot be replaced')
-        require(isinstance(font.get('path'), str) and font['path']
-                  and native_path(font['path'], target) == old_path,
+        same_path = (font.get('path') == raw if mac_blueprint_default else
+                     isinstance(font.get('path'), str) and font['path']
+                     and native_path(font['path'], target) == old_path)
+        require(same_path,
                   'Text material and rich-text font paths disagree')
 
 

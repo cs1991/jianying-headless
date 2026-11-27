@@ -1,6 +1,7 @@
 # Runtime and audit artifacts remain local.
 /work/
 /outputs/
+WindowsSessionProbe.obj
 .DS_Store
 __pycache__/
 *.py[cod]
@@ -38,6 +39,8 @@ venv/
 !/docs/media/jianying-import-frames.png
 !/docs/media/hypit-original-preview.mp4
 !/docs/media/jianying-import-preview.mp4
+# Explicitly packaged Windows sound asset; every other local audio file stays excluded.
+!/assets/sfx/啵1.wav
 *.ttf
 *.otf
 *.sqlite

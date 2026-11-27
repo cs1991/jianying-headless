@@ -31,7 +31,7 @@ class CompoundTests(unittest.TestCase):
         self.assertEqual(self.expected['duration'], 4_000_000)
 
     def test_unaccepted_compound_persistence_prevents_live_registration(self):
-        with self.assertRaisesRegex(ValueError, 'Compound live registration is blocked'):
+        with self.assertRaisesRegex(ValueError, 'Compound live registration remains outside'):
             c.require_publishable(self.expected)
 
     def test_regular_multitrack_registration_remains_available(self):
